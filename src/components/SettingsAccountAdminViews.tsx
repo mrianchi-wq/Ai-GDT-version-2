@@ -16,12 +16,14 @@ import {
 import { AnalysisConfig, SessionData, UserProfile } from '../engine/types';
 import {
   AdminOverviewData,
+  AdminBackupStatus,
   authenticateUserAccount,
   checkAdminKeyStatus,
   createBackupDownloadTicket,
   downloadBackupArchive,
   exitOwnerAdminMode,
   fetchAdminOverview,
+  fetchAdminBackupStatus,
   purgeEmptySessionsAdmin,
   setupAdminKey,
   updateAdminGlobalConfig,
@@ -342,6 +344,7 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
   const [needsKeyReset, setNeedsKeyReset] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [adminData, setAdminData] = useState<AdminOverviewData | null>(null);
+  const [backupStatus, setBackupStatus] = useState<AdminBackupStatus | null>(null);
   const [loadingAdmin, setLoadingAdmin] = useState(false);
   const [adminNotice, setAdminNotice] = useState<string | null>(null);
 
@@ -374,6 +377,11 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
     try {
       const data = await fetchAdminOverview();
       setAdminData(data);
+      try {
+        setBackupStatus(await fetchAdminBackupStatus());
+      } catch {
+        setBackupStatus({ available: false, fileName: 'Not configured', sizeBytes: null, lastModifiedAt: null });
+      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Unable to load admin overview.');
     } finally {
@@ -481,14 +489,16 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
   };
 
   const handleDownloadBackup = async () => {
+    if (!backupStatus?.available) {
+      setBackupDownloadError('No backup archive is configured on the server. Configure AI_GDT_BACKUP_FILE before downloading.');
+      return;
+    }
     setDownloadingBackup(true);
     setBackupDownloadError(null);
     setBackupDownloadNotice(null);
     try {
       await downloadBackupArchive();
-      setBackupDownloadNotice(
-        'Backup archive (ai-gdt-backup-20261012_152241.tar.gz) downloaded successfully to your device.'
-      );
+      setBackupDownloadNotice('Server backup archive downloaded successfully to your device.');
     } catch (err) {
       setBackupDownloadError(
         err instanceof Error ? err.message : 'Failed to download backup archive.'
@@ -789,24 +799,24 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
                     Verified Project Backup Archive
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Pre-Git clean archive created &amp; verified at /backups/ai-gdt-backup-20261012_152241.tar.gz
+                    Optional server-side backup archive. Configure AI_GDT_BACKUP_FILE to enable downloads.
                   </p>
                 </div>
               </div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/40 border border-emerald-500/40 text-[11px] font-mono text-emerald-300 self-start sm:self-auto">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>MD5 Verified · 137 KB · 81 Files</span>
+                <span>{backupStatus?.available ? 'Archive available' : 'Archive not configured'}</span>
               </div>
             </div>
 
             <div className="rounded-xl border border-slate-800 bg-[#070B14] p-4 text-xs space-y-2 text-slate-300">
               <div className="flex items-center justify-between text-slate-400">
                 <span>Archive Filename:</span>
-                <span className="font-mono text-white">ai-gdt-backup-20261012_152241.tar.gz</span>
+                <span className="font-mono text-white">{backupStatus?.fileName || 'Checking server…'}</span>
               </div>
               <div className="flex items-center justify-between text-slate-400">
                 <span>Authentication Method:</span>
-                <span className="text-emerald-400 font-semibold">Protected Session Bearer Header (No credentials in URL)</span>
+                <span className="text-slate-300 font-semibold">Owner session or short-lived single-use ticket</span>
               </div>
               <div className="flex items-center justify-between text-slate-400">
                 <span>Direct Mobile Download:</span>
@@ -829,7 +839,7 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                disabled={downloadingBackup}
+                disabled={downloadingBackup || !backupStatus?.available}
                 onClick={handleDownloadBackup}
                 className="min-h-[44px] px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-xs font-bold text-white flex items-center gap-2 shadow-lg shadow-blue-900/20 transition-all cursor-pointer"
               >
@@ -839,8 +849,9 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
 
               <button
                 type="button"
+                disabled={!backupStatus?.available}
                 onClick={handleGenerateTicket}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 flex items-center gap-2 transition-colors cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 disabled:opacity-40 flex items-center gap-2 transition-colors cursor-pointer"
               >
                 <Key className="w-4 h-4 text-amber-400" />
                 <span>Create 60s Single-Use Ticket</span>
