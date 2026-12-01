@@ -50,7 +50,7 @@ The debug APK is generated at:
 
 ## Account behavior
 
-New browser/device sessions receive isolated guest workspaces. Analyst email profiles are not verified identities yet; an existing analyst profile cannot be claimed by entering its email on another device. Verified sign-in and account recovery remain launch requirements.
+New browser/device sessions receive isolated guest workspaces. Analyst email profiles are not verified identities yet; an existing analyst profile cannot be claimed by entering its email on another device. Verified sign-in and account recovery remain launch requirements. The Android companion also creates its own isolated backend guest workspace; secure web-to-Android account pairing is not implemented yet.
 
 ## Environment configuration
 
