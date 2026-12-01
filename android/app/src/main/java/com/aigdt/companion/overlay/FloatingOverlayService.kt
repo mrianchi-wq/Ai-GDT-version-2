@@ -182,19 +182,47 @@ class FloatingOverlayService : Service() {
                         it.learningMode.copy(
                             roundsCollectedDuringLearning = it.learningMode.roundsCollectedDuringLearning + 1
                         )
-                    } else it.learningMode
+                    } else it.learningMode,
+                    analysisStatus = AnalysisStatus.THINKING,
+                    lastAnalysisDurationMs = 0L,
+                    analysisDisclaimer = "Analysing Dragon, Tiger and Tie; comparing all 10 analytical modules."
                 )
             }
 
             scope.launch {
                 apiClient.updateBaseUrl(state.backendUrl)
-                apiClient.recordRound(
+                val startedAt = System.currentTimeMillis()
+                val snapshot = apiClient.recordRoundWithAnalysis(
                     sessionId = state.activeSessionId,
                     outcome = outcome,
                     source = RecordSource.MANUAL,
                     recognitionStatus = RecognitionStatus.MANUAL_ENTRY,
-                    confidence = 1.0f
+                    confidence = 1.0f,
+                    timeoutMs = 7500L
                 )
+                val durationMs = System.currentTimeMillis() - startedAt
+                ObservationForegroundService.updateState { current ->
+                    if (snapshot != null && durationMs < 8000L) {
+                        current.copy(
+                            stats = current.stats.copy(
+                                experimentalDragonEstimate = snapshot.dragonModelShare,
+                                experimentalTigerEstimate = snapshot.tigerModelShare,
+                                experimentalTieEstimate = snapshot.tieModelShare,
+                                estimateSampleExplanation = snapshot.disclaimer,
+                                isEvidenceLimited = snapshot.isEvidenceLimited
+                            ),
+                            analysisStatus = AnalysisStatus.READY_WAITING_FOR_TIMING,
+                            lastAnalysisDurationMs = durationMs,
+                            analysisDisclaimer = "${snapshot.disclaimer} Completed in ${durationMs} ms. Waiting for a reliable game countdown; this is not a timed final prediction."
+                        )
+                    } else {
+                        current.copy(
+                            analysisStatus = AnalysisStatus.DELAYED,
+                            lastAnalysisDurationMs = durationMs,
+                            analysisDisclaimer = "No fresh analysis result returned within the 7.99-second limit. No new candidate is displayed."
+                        )
+                    }
+                }
             }
         }
 
