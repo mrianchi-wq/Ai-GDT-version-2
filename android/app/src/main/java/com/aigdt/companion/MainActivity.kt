@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private lateinit var projectionManager: MediaProjectionManager
-    private val apiClient = AiGdtDataEngineClient()
+    private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
 
     private val mediaProjectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -74,6 +74,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by ObservationForegroundService.observationState.collectAsState()
             val coroutineScope = rememberCoroutineScope()
+
+            LaunchedEffect(Unit) {
+                val backendSessionId = apiClient.ensureSessionId()
+                if (!backendSessionId.isNullOrBlank()) {
+                    ObservationForegroundService.updateState { it.copy(activeSessionId = backendSessionId) }
+                }
+            }
             var selectedTab by remember { mutableStateOf("OBSERVATION") }
 
             Surface(
