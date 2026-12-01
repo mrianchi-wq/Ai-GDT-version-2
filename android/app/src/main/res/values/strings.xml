@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">AI GDT Companion</string>
+    <string name="app_subtitle">Dragon vs Tiger Observation Laboratory</string>
+    <string name="channel_name">AI GDT Observation Service</string>
+    <string name="channel_desc">Active screen observation status and controls</string>
+    <string name="start_observation">START OBSERVATION</string>
+    <string name="stop_observation">STOP OBSERVATION</string>
+    <string name="privacy_disclaimer">Visible Screen Observation Only. No private credentials, messages, or keystrokes are recorded.</string>
+</resources>

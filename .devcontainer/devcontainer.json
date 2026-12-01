@@ -1,0 +1,32 @@
+{
+  "name": "AI GDT — Android APK & Web Build Environment",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "20"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "vscjava.vscode-java-pack",
+        "mathiasfrohlich.Kotlin",
+        "dbaeumer.vscode-eslint"
+      ],
+      "settings": {
+        "java.configuration.runtimes": [
+          {
+            "name": "JavaSE-17",
+            "path": "/usr/lib/jvm/java-17-openjdk-amd64",
+            "default": true
+          }
+        ]
+      }
+    }
+  },
+  "forwardPorts": [3000],
+  "postCreateCommand": "npm install && chmod +x android/gradlew android/build-apk.sh",
+  "remoteUser": "vscode"
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer analytical hexagon frame -->
+    <path
+        android:pathData="M54,25L79,39.5L79,68.5L54,83L29,68.5L29,39.5Z"
+        android:strokeWidth="2.5"
+        android:strokeColor="#334155"
+        android:fillColor="#0B1220" />
+    <!-- Dragon side analytical arc/chevron (Amber) -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M34,43L48,54L34,65L38.5,68.5L51,58.5L51,49.5L38.5,39.5Z" />
+    <!-- Tiger side analytical arc/chevron (Electric Blue) -->
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M74,43L60,54L74,65L69.5,68.5L57,58.5L57,49.5L69.5,39.5Z" />
+    <!-- Central AI GDT equilibrium diamond (Cyan) -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,44L61,54L54,64L47,54Z" />
+    <!-- Core precision highlight -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M54,49.5L57,54L54,58.5L51,54Z" />
+</vector>
