@@ -26,6 +26,7 @@ import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.recognition.ResultRecognitionEngine
+import com.aigdt.companion.recognition.HistoryStripRoundGate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,6 +94,7 @@ class ObservationForegroundService : LifecycleService() {
                         backendUrl = backendUrl,
                         lastDetectedOutcome = null,
                         lastAutoRecordedOutcome = null,
+                        lastAutoHistorySignature = null,
                         lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
                         lastDetectionTimestampMs = 0L
                     )
@@ -200,7 +202,11 @@ class ObservationForegroundService : LifecycleService() {
                             // Analyze frame with ML Kit OCR
                             val observationResult = recognitionEngine.analyzeFrame(bitmap)
                             if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
-                                handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
+                                handleDetectedOutcome(
+                                    observationResult.outcome,
+                                    observationResult.confidence,
+                                    observationResult.rawText.takeIf { it.startsWith("HISTORY:") }
+                                )
                             } else {
                                 updateState {
                                     it.copy(
@@ -222,15 +228,24 @@ class ObservationForegroundService : LifecycleService() {
         }
     }
 
-    private fun handleDetectedOutcome(outcome: Outcome, confidence: Float) {
+    private fun handleDetectedOutcome(
+        outcome: Outcome,
+        confidence: Float,
+        historySignature: String?
+    ) {
         val currentState = _observationState.value
-        // A stable result label can remain visible for an entire round. Never
-        // count it again merely because a time-based cooldown expired: that
-        // creates phantom rounds from repeated screen captures. A new distinct
-        // result re-arms automatic recording. Consecutive identical outcomes
-        // must be entered manually because OCR alone cannot identify the round
-        // boundary reliably.
-        if (currentState.lastAutoRecordedOutcome == outcome) {
+        // For compact history strips, a changed sequence is evidence that the
+        // visible history row advanced, even when two consecutive outcomes are
+        // identical. An unchanged sequence is ignored to prevent repeated frame
+        // captures from creating duplicate rounds. Full-word OCR retains the
+        // conservative distinct-outcome fallback.
+        if (!HistoryStripRoundGate.shouldRecord(
+                previousSignature = currentState.lastAutoHistorySignature,
+                nextSignature = historySignature,
+                previousOutcome = currentState.lastAutoRecordedOutcome,
+                nextOutcome = outcome
+            )
+        ) {
             return
         }
 
@@ -271,6 +286,7 @@ class ObservationForegroundService : LifecycleService() {
             it.copy(
                 lastDetectedOutcome = outcome,
                 lastAutoRecordedOutcome = outcome,
+                lastAutoHistorySignature = historySignature,
                 lastDetectionConfidence = confidence,
                 lastDetectionStatus = RecognitionStatus.CONFIRMED,
                 lastDetectionTimestampMs = System.currentTimeMillis(),
