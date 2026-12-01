@@ -15,13 +15,13 @@ This checklist is the release gate for the web application and Android companion
 
 ### P0 — Authentication and account isolation
 
-- [ ] `resolveUserFromRequest` currently accepts `x-gdt-user-id` as an identity fallback for non-owner users. User identity must be derived from a valid authenticated session only.
+- [x] Removed `x-gdt-user-id` as an identity fallback. Server identity is now resolved from a valid bearer session; invalid/missing tokens fall back only to the public analyst role.
 - [ ] Email-only analyst login does not prove control of the email address. Add verified sign-in (for example, an established identity provider or verified email flow) before storing private user sessions.
 - [ ] The initial database seed contains shared/default analyst identity behavior. Replace shared guest identity with isolated guest sessions or require sign-in.
-- [ ] Remove the fixed owner session-token fallback in server initialization. Owner sessions must only be created after successful owner-key verification and use cryptographically random tokens.
-- [ ] First-time owner-key setup must require a separate one-time deployment bootstrap secret; a publicly known owner email alone is not proof of ownership.
-- [ ] Add login and owner-key rate limiting, lockout/backoff, session expiry, and revocation.
-- [ ] Replace fast SHA-256 password/key hashing with a password-hardening KDF such as scrypt or Argon2id, with a versioned migration strategy.
+- [x] Removed fixed seeded session tokens, added a one-time auth-version migration that rotates committed seed tokens, and now generate cryptographically random session tokens.
+- [x] First-time owner-key setup now requires the authorized owner email plus `AI_GDT_ADMIN_SETUP_TOKEN` from deployment secrets.
+- [x] Added in-memory rate limits to login and first-time owner-key setup endpoints.\n- [ ] Add persistent lockout/backoff, session expiry, and session revocation.
+- [x] New owner keys are stored with salted scrypt hashes; successful legacy SHA-256 key verification migrates the stored hash to scrypt.
 
 ### P0 — Android observation reliability
 
