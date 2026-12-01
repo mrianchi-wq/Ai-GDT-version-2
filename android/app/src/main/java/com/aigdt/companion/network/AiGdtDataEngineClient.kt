@@ -168,8 +168,7 @@ class AiGdtDataEngineClient(
 
     /**
      * Records a round and returns the server's freshly computed ten-module analysis.
-     * The complete request has a hard 7.5-second OkHttp call deadline. A timeout or
-     * malformed analysis returns null; callers must not reuse a stale candidate as new.
+     * A failed request or malformed analysis returns null; callers must not reuse a stale candidate as new.
      */
     @Suppress("UNUSED_PARAMETER")
     suspend fun recordRoundWithAnalysis(
