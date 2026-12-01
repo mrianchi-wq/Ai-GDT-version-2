@@ -54,7 +54,7 @@ const ADMIN_KEY_FILE = path.join(DATA_DIR, '.admin_key');
 function hashAdminKey(key: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(key, salt, 64).toString('hex');
-  return `scrypt${salt}${derived}`;
+  return `scrypt$${salt}$${derived}`;
 }
 
 function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } {
