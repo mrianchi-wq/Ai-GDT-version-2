@@ -103,7 +103,7 @@ object CardTextParser {
         val tokens = Regex("[A-Z0-9]+").findAll(normalized).map { it.value }.toList()
         val ranks = tokens.mapNotNull(::parseRankToken).distinct()
         val suitSymbols = normalized.filter { it in "♠♥♦♣" }.distinct()
-        val suits = (tokens.mapNotNull(::parseSuitToken) + suitSymbols.mapNotNull(::parseSuitToken))
+        val suits = (tokens.mapNotNull(::parseSuitToken) + suitSymbols.mapNotNull { parseSuitToken(it.toString()) })
             .distinct()
 
         if (ranks.size != 1 || suits.size != 1) return null
