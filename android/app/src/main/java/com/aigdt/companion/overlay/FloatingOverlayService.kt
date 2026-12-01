@@ -384,7 +384,12 @@ class FloatingOverlayService : Service() {
                     }
 
                     // 6. Minimized summary
-                    miniSummary.text = "AI GDT · R#$rounds · D:${stats.dragonCount} T:${stats.tigerCount}"
+                    val cardPair = if (state.lastDragonCardLabel != null && state.lastTigerCardLabel != null) {
+                        " · Cards D:${state.lastDragonCardLabel} / T:${state.lastTigerCardLabel}"
+                    } else {
+                        " · Cards waiting"
+                    }
+                    miniSummary.text = "AI GDT · R#$rounds · D:${stats.dragonCount} T:${stats.tigerCount}$cardPair · Card rounds:${state.cardRoundsRecorded}"
                 }
             }
         }
