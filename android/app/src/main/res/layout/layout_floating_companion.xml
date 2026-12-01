@@ -134,6 +134,109 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <!-- Compact Dragon vs Tiger live comparison -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="#142033"
+            android:padding="7dp"
+            android:layout_marginTop="6dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🐉 DRAGON"
+                    android:textColor="#60A5FA"
+                    android:textStyle="bold"
+                    android:textSize="11sp" />
+                <TextView
+                    android:id="@+id/tv_overlay_dragon_pct"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:textSize="16sp" />
+                <ProgressBar
+                    android:id="@+id/pb_overlay_dragon"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressTint="#3B82F6"
+                    android:progressBackgroundTint="#334155" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:text="VS"
+                android:textColor="#FBBF24"
+                android:textStyle="bold"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🐅 TIGER"
+                    android:textColor="#FBBF24"
+                    android:textStyle="bold"
+                    android:textSize="11sp" />
+                <TextView
+                    android:id="@+id/tv_overlay_tiger_pct"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:textSize="16sp" />
+                <ProgressBar
+                    android:id="@+id/pb_overlay_tiger"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressTint="#F59E0B"
+                    android:progressBackgroundTint="#334155" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="RECENT RESULTS"
+            android:textColor="#CBD5E1"
+            android:textStyle="bold"
+            android:textSize="9sp" />
+
+        <TextView
+            android:id="@+id/tv_overlay_recent_pattern"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#142033"
+            android:padding="6dp"
+            android:text="—  —  —  —  —  —  —  —  —  —"
+            android:textColor="#E2E8F0"
+            android:textSize="13sp"
+            android:letterSpacing="0.12"
+            android:maxLines="1" />
+
         <!-- Detected Result Readout -->
         <LinearLayout
             android:layout_width="match_parent"
