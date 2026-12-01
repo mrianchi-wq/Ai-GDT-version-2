@@ -351,6 +351,10 @@ assert(
   forecastSession.learningState.compositeBrierEvaluatedRounds === forecastSession.rounds.length,
   'Master ensemble Brier score evaluates every saved pre-result forecast'
 );
+assert(
+  forecastSession.learningState.totalEvaluatedRounds === forecastSession.rounds.length,
+  'Master ensemble forecasts are included in the overall evaluated-round count'
+);
 const eligibleModuleForecast: RoundRecord = {
   id: 'ELIGIBLE-MODULE-FORECAST',
   sessionId: 'ELIGIBLE-MODULE-SESSION',
