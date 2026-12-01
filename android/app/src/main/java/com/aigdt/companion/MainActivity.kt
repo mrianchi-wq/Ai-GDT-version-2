@@ -38,6 +38,10 @@ import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.overlay.FloatingOverlayService
 import com.aigdt.companion.service.ObservationForegroundService
+import com.aigdt.companion.update.AppUpdateManager
+import com.aigdt.companion.update.AvailableAppUpdate
+import com.aigdt.companion.update.UpdateChannel
+import com.aigdt.companion.update.UpdateCheckResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -104,6 +108,7 @@ class MainActivity : ComponentActivity() {
                             "PERMISSIONS" -> 2
                             "TEST_MODE" -> 3
                             "SETTINGS" -> 4
+                            "UPDATES" -> 5
                             else -> 0
                         },
                         containerColor = Color(0xFF0B1120),
@@ -134,6 +139,11 @@ class MainActivity : ComponentActivity() {
                             selected = selectedTab == "SETTINGS",
                             onClick = { selectedTab = "SETTINGS" },
                             text = { Text("Settings") }
+                        )
+                        Tab(
+                            selected = selectedTab == "UPDATES",
+                            onClick = { selectedTab = "UPDATES" },
+                            text = { Text("Updates") }
                         )
                     }
 
@@ -268,6 +278,7 @@ class MainActivity : ComponentActivity() {
                                     Toast.makeText(this@MainActivity, "Settings updated", Toast.LENGTH_SHORT).show()
                                 }
                             )
+                            "UPDATES" -> UpdatesScreen(context = this@MainActivity)
                         }
                     }
                 }
@@ -851,5 +862,158 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+ 
+@Composable
+fun UpdatesScreen(context: Context) {
+    val preferences = remember {
+        context.getSharedPreferences("ai_gdt_update_preferences", Context.MODE_PRIVATE)
+    }
+    val manager = remember { AppUpdateManager(context) }
+    val scope = rememberCoroutineScope()
+    var betaEnabled by remember { mutableStateOf(preferences.getBoolean("beta_opt_in", false)) }
+    var result by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var downloadedApk by remember { mutableStateOf<java.io.File?>(null) }
+    var message by remember { mutableStateOf("Check for an owner-published update when you are ready.") }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("AI GDT SOFTWARE UPDATES", color = Color(0xFFF59E0B), fontWeight = FontWeight.Bold)
+                Text(
+                    "Stable updates are published only after Master Owner approval. Beta releases are optional and may contain bugs.",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 13.sp
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Join optional beta programme", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("Receive prerelease builds before stable users.", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    }
+                    Switch(
+                        checked = betaEnabled,
+                        onCheckedChange = {
+                            betaEnabled = it
+                            preferences.edit().putBoolean("beta_opt_in", it).apply()
+                            result = null
+                            downloadedApk = null
+                            message = if (it) "Beta channel enabled. Check for a beta update." else "Stable channel selected."
+                        }
+                    )
+                }
+                Text(
+                    text = if (betaEnabled) "UPDATE CHANNEL: BETA + STABLE" else "UPDATE CHANNEL: STABLE ONLY",
+                    color = if (betaEnabled) Color(0xFF38BDF8) else Color(0xFF34D399),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+                Button(
+                    enabled = !checking && !downloading,
+                    onClick = {
+                        scope.launch {
+                            checking = true
+                            result = manager.checkForUpdate(if (betaEnabled) UpdateChannel.BETA else UpdateChannel.STABLE)
+                            checking = false
+                            message = when (val checked = result) {
+                                is UpdateCheckResult.Available -> "Version ${checked.update.versionName} is available."
+                                UpdateCheckResult.UpToDate -> "No newer eligible update is available."
+                                is UpdateCheckResult.Failed -> checked.message
+                                null -> "Update check did not complete."
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                ) {
+                    Text(if (checking) "CHECKING..." else "CHECK FOR UPDATES")
+                }
+                Text(message, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+            }
+        }
+
+        val available = (result as? UpdateCheckResult.Available)?.update
+        if (available != null) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF111C31)),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("AI GDT ${available.versionName}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(
+                        if (available.channel == UpdateChannel.BETA) "BETA RELEASE · TEST VERSION" else "STABLE RELEASE",
+                        color = if (available.channel == UpdateChannel.BETA) Color(0xFF38BDF8) else Color(0xFF34D399),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+                    Text(available.releaseNotes.substringBefore("Android versionCode:"), color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                    if (available.apkSizeBytes > 0L) {
+                        Text("APK size: ${"%.1f".format(available.apkSizeBytes / 1_048_576.0)} MB", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    }
+                    Button(
+                        enabled = !downloading,
+                        onClick = {
+                            scope.launch {
+                                downloading = true
+                                try {
+                                    downloadedApk = manager.downloadAndVerify(available)
+                                    message = "Download and SHA-256 verification completed."
+                                    if (manager.canInstallPackages()) {
+                                        context.startActivity(manager.installerIntent(downloadedApk!!))
+                                    } else {
+                                        message = "APK verified. Allow AI GDT to install unknown apps, then return and tap INSTALL VERIFIED UPDATE."
+                                        context.startActivity(manager.unknownSourcesSettingsIntent())
+                                    }
+                                } catch (error: Exception) {
+                                    message = error.message ?: "Update download failed. Please retry."
+                                } finally {
+                                    downloading = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+                    ) {
+                        Text(if (downloading) "DOWNLOADING AND VERIFYING..." else "DOWNLOAD AND VERIFY UPDATE")
+                    }
+                    if (downloadedApk != null) {
+                        OutlinedButton(
+                            onClick = {
+                                if (manager.canInstallPackages()) {
+                                    context.startActivity(manager.installerIntent(downloadedApk!!))
+                                } else {
+                                    context.startActivity(manager.unknownSourcesSettingsIntent())
+                                    message = "Enable installation permission, return here, then tap INSTALL VERIFIED UPDATE."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("INSTALL VERIFIED UPDATE")
+                        }
+                    }
+                }
+            }
+        }
+
+        Text(
+            "Android will ask you to confirm installation. AI GDT never installs silently. Your existing app data is retained only when Android accepts the same package identity and compatible signing certificate.",
+            color = Color(0xFF94A3B8),
+            fontSize = 11.sp
+        )
     }
 }
