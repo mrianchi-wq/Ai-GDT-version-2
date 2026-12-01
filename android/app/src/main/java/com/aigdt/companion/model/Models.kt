@@ -66,7 +66,7 @@ data class CompanionSessionStats(
 /**
  * Learning Mode State:
  * - Minimum duration: 30 minutes (1,800,000 ms)
- * - Directional suggestions are strictly suppressed while active.
+ * - Historical observation and analysis continue while active.
  */
 data class LearningModeState(
     val isEnabled: Boolean = false,
