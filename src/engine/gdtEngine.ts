@@ -76,6 +76,8 @@ export function createInitialLearningState(): LearningState {
   }
   return {
     totalEvaluatedRounds: 0,
+    compositeBrierScore: null,
+    compositeBrierEvaluatedRounds: 0,
     modulePerformance,
     evaluationLog: [],
   };
@@ -2332,6 +2334,11 @@ export function evaluateAndAppendRound(
     observedCompositeSignal,
     moduleSignalsAtEntry,
     moduleProbabilityAllocationsAtEntry,
+    compositeProbabilityAllocationAtEntry: {
+      dragonPct: priorReport.nextRound.dragonSignalPct,
+      tigerPct: priorReport.nextRound.tigerSignalPct,
+      tiePct: priorReport.nextRound.tieSignalPct,
+    },
     source: meta?.source || 'MANUAL',
     recognitionStatus: meta?.recognitionStatus || 'MANUAL_ENTRY',
     confidenceScore: meta?.confidenceScore,
@@ -2378,23 +2385,45 @@ export function recomputeLearningState(rounds: RoundRecord[]): LearningState {
   const state = createInitialLearningState();
 
   for (const r of rounds) {
-    if (!r.moduleSignalsAtEntry && !r.moduleProbabilityAllocationsAtEntry) continue;
+    if (
+      !r.moduleSignalsAtEntry &&
+      !r.moduleProbabilityAllocationsAtEntry &&
+      !r.compositeProbabilityAllocationAtEntry
+    ) continue;
 
     let anyEvaluatedInRound = false;
+    const compositeBrier = r.compositeProbabilityAllocationAtEntry
+      ? computeMulticlassBrierScore(r.compositeProbabilityAllocationAtEntry, r.result)
+      : null;
+    if (compositeBrier !== null) {
+      state.compositeBrierEvaluatedRounds++;
+      const previous = state.compositeBrierScore ?? 0;
+      state.compositeBrierScore = Number(
+        ((previous * (state.compositeBrierEvaluatedRounds - 1) + compositeBrier) /
+          state.compositeBrierEvaluatedRounds).toFixed(6)
+      );
+      anyEvaluatedInRound = true;
+    }
+
     for (const modDef of MODULE_DEFINITIONS) {
       const rec = state.modulePerformance[modDef.id];
+      const sig = r.moduleSignalsAtEntry?.[modDef.id];
       const allocation = r.moduleProbabilityAllocationsAtEntry?.[modDef.id];
-      const brier = allocation ? computeMulticlassBrierScore(allocation, r.result) : null;
+      // An insufficient module has not issued an allocation and must not be
+      // scored against a placeholder baseline.
+      const brier = sig && sig !== 'INSUFFICIENT DATA' && allocation
+        ? computeMulticlassBrierScore(allocation, r.result)
+        : null;
       if (brier !== null) {
         rec.brierEvaluatedRounds++;
         const previousBrier = rec.brierScore ?? 0;
         rec.brierScore = Number(
-          ((previousBrier * (rec.brierEvaluatedRounds - 1) + brier) / rec.brierEvaluatedRounds).toFixed(6)
+          ((previousBrier * (rec.brierEvaluatedRounds - 1) + brier) /
+            rec.brierEvaluatedRounds).toFixed(6)
         );
         anyEvaluatedInRound = true;
       }
 
-      const sig = r.moduleSignalsAtEntry?.[modDef.id];
       if (!sig || sig === 'INSUFFICIENT DATA' || sig === 'NEUTRAL / BALANCED') {
         continue;
       }
