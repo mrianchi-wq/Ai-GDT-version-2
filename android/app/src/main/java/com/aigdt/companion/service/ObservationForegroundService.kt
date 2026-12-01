@@ -203,9 +203,16 @@ class ObservationForegroundService : LifecycleService() {
 
     private fun handleDetectedOutcome(outcome: Outcome, confidence: Float) {
         val currentState = _observationState.value
-        // Avoid duplicate spam if same outcome detected within 4 seconds
-        val timeSinceLast = System.currentTimeMillis() - currentState.lastDetectionTimestampMs
-        if (currentState.lastDetectedOutcome == outcome && timeSinceLast < 4000L) {
+        // A stable result label can remain visible for an entire round. Never
+        // count it again merely because a time-based cooldown expired: that
+        // creates phantom rounds from repeated screen captures. A new distinct
+        // result re-arms automatic recording. Consecutive identical outcomes
+        // must be entered manually because OCR alone cannot identify the round
+        // boundary reliably.
+        if (
+            currentState.lastDetectionStatus == RecognitionStatus.CONFIRMED &&
+            currentState.lastDetectedOutcome == outcome
+        ) {
             return
         }
 
