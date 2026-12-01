@@ -99,7 +99,7 @@ data class CompanionObservationState(
     val lastDetectionTimestampMs: Long = 0L,
     val totalRoundsObserved: Int = 0,
     val activeSessionId: String = "GDT-SES-1001",
-    val backendUrl: String = "http://10.0.2.2:3000",
+    val backendUrl: String = "",
     val isConnectedToEngine: Boolean = false,
     val stats: CompanionSessionStats = CompanionSessionStats(),
     val learningMode: LearningModeState = LearningModeState()
