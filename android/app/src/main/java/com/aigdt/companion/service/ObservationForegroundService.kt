@@ -211,6 +211,7 @@ class ObservationForegroundService : LifecycleService() {
                                 updateState {
                                     it.copy(
                                         lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
+                                        lastDetectionRawText = observationResult.rawText,
                                         lastDetectionTimestampMs = System.currentTimeMillis()
                                     )
                                 }
@@ -288,6 +289,7 @@ class ObservationForegroundService : LifecycleService() {
                 lastAutoRecordedOutcome = outcome,
                 lastAutoHistorySignature = historySignature,
                 lastDetectionConfidence = confidence,
+                lastDetectionRawText = historySignature ?: outcome.name,
                 lastDetectionStatus = RecognitionStatus.CONFIRMED,
                 lastDetectionTimestampMs = System.currentTimeMillis(),
                 totalRoundsObserved = newRounds,
