@@ -53,9 +53,10 @@ class FloatingOverlayServiceInstrumentedTest {
                     .observationState.value.isOverlayShowing
             )
 
-            // Switch away from AI GDT as a player would when opening the game.
-            device.pressHome()
-            SystemClock.sleep(1_000L)
+            // Launch Android Settings as a second foreground app to verify that the
+            // system overlay remains above an app other than AI GDT.
+            device.executeShellCommand("am start -a android.settings.SETTINGS")
+            SystemClock.sleep(1_500L)
 
             assertTrue(
                 "The 20% floating panel disappeared after switching to another app.",
