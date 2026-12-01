@@ -418,7 +418,7 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
     try {
       await downloadBackupArchive();
       setBackupDownloadNotice(
-        'Backup archive (ai-gdt-backup-20261012_152241.tar.gz) downloaded successfully to your device.'
+        'Secure compressed database snapshot (credentials excluded) downloaded successfully to your device.'
       );
     } catch (err) {
       setBackupDownloadError(
