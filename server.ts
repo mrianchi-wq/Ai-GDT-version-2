@@ -139,7 +139,6 @@ function rotateAdminKey(newKey: string): { success: boolean; error?: string } {
 // Email-only owner recovery. Secrets and challenges remain server-side.
 const OWNER_RECOVERY_TTL_MS = 10 * 60 * 1000;
 const OWNER_RESET_TTL_MS = 5 * 60 * 1000;
-const OWNER_RECOVERY_COOLDOWN_MS = 60 * 1000;
 const OWNER_RECOVERY_MAX_ATTEMPTS = 5;
 const OWNER_RECOVERY_RATE = new Map<string, { count: number; resetAt: number }>();
 const ownerRecoveryChallenges = new Map<string, {
@@ -647,11 +646,6 @@ async function startServer() {
     }
     const emailKey = `email:${crypto.createHash('sha256').update(email).digest('hex')}`;
     if (!allowRecoveryAttempt(emailKey, 3, 60 * 60 * 1000)) {
-      res.json(genericResponse);
-      return;
-    }
-    const existing = [...ownerRecoveryChallenges.entries()].find(([, challenge]) => challenge.email === email);
-    if (existing && existing[1].lastSentAt + OWNER_RECOVERY_COOLDOWN_MS > Date.now()) {
       res.json(genericResponse);
       return;
     }
