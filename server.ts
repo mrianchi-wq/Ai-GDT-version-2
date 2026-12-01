@@ -515,6 +515,7 @@ async function startServer() {
       }
 
       const ownerUser = db.users['usr-owner-admin-01'];
+      ownerUser.sessionToken = 'tok-owner-' + crypto.randomBytes(32).toString('hex');
       ownerUser.lastActiveAt = new Date().toISOString();
       if (displayName && displayName.trim()) {
         ownerUser.displayName = displayName.trim();
@@ -543,7 +544,7 @@ async function startServer() {
     const now = new Date().toISOString();
     if (!existing) {
       const newId = `usr-${Date.now().toString(36)}`;
-      const newToken = `tok-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const newToken = 'tok-' + crypto.randomBytes(32).toString('hex');
       existing = {
         id: newId,
         email: cleanEmail,
@@ -755,7 +756,7 @@ async function startServer() {
     }
 
     const ownerUser = db.users['usr-owner-admin-01'];
-    const newSessionToken = `tok-owner-${crypto.randomBytes(16).toString('hex')}`;
+    const newSessionToken = 'tok-owner-' + crypto.randomBytes(32).toString('hex');
     ownerUser.sessionToken = newSessionToken;
     ownerUser.lastActiveAt = new Date().toISOString();
     recordAudit(ownerUser, 'ADMIN_KEY_ROTATED', 'Administrator key rotated. Old key disabled permanently.');
