@@ -10,6 +10,7 @@
 
     <!-- Foreground Service permission for persistent screen observation -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
     <!-- Floating Overlay permission for visible movable companion panel -->
@@ -50,7 +51,12 @@
         <!-- Floating Overlay Service -->
         <service
             android:name=".overlay.FloatingOverlayService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-requested floating companion panel displayed over other apps." />
+        </service>
 
     </application>
 
