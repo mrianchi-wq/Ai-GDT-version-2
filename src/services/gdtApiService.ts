@@ -567,6 +567,48 @@ export async function setupAdminKey(
   return res;
 }
 
+export async function requestOwnerPasswordRecovery(email: string): Promise<{
+  success: boolean;
+  message: string;
+  challengeId?: string;
+  expiresInSeconds?: number;
+}> {
+  return apiRequest('/api/auth/owner-recovery/request', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function verifyOwnerPasswordRecovery(challengeId: string, code: string): Promise<{
+  success: boolean;
+  resetToken: string;
+  expiresInSeconds: number;
+}> {
+  return apiRequest('/api/auth/owner-recovery/verify', {
+    method: 'POST',
+    body: JSON.stringify({ challengeId, code }),
+  });
+}
+
+export async function resetOwnerPassword(resetToken: string, newAdminKey: string): Promise<{
+  success: boolean;
+  message: string;
+  user: UserProfile;
+  token: string;
+}> {
+  const result = await apiRequest<{
+    success: boolean;
+    message: string;
+    user: UserProfile;
+    token: string;
+  }>('/api/auth/owner-recovery/reset', {
+    method: 'POST',
+    body: JSON.stringify({ resetToken, newAdminKey }),
+  });
+  saveStoredAuth(result.user, result.token);
+  return result;
+}
+
 export async function createBackupDownloadTicket(): Promise<string> {
   const res = await apiRequest<{ ticketId: string; expiresInSeconds: number }>(
     '/api/admin/backup/create-ticket',
