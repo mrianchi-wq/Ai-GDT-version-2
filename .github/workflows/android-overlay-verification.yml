@@ -35,6 +35,20 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon clean testDebugUnitTest lintDebug assembleDebug
+      - name: Verify overlay on Android 14 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            cd android
+            ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell appops set com.aigdt.companion SYSTEM_ALERT_WINDOW allow
+            ./gradlew --no-daemon connectedDebugAndroidTest
       - name: Upload debug APK for device testing
         if: success()
         uses: actions/upload-artifact@v4
