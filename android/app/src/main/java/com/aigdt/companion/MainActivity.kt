@@ -635,7 +635,7 @@ fun LearningModeScreen(
                 )
 
                 Text(
-                    text = "While Learning Mode is ON, all directional Dragon, Tiger, and Tie suggestions are suppressed in both the main app and floating overlay. Historical analysis continues without influencing user choices.",
+                    text = "While Learning Mode is ON, Observation and standard historical analysis continue together. The floating overlay may show the strongest historical outcome share, clearly labeled as historical data rather than a calibrated prediction.",
                     color = Color.LightGray,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
@@ -661,7 +661,7 @@ fun LearningModeScreen(
 
                 if (learning.isEnabled && !minimumReached) {
                     Text(
-                        text = "Minimum period in progress. Directional suggestions remain locked until 30 minutes have elapsed.",
+                        text = "Minimum learning period in progress. Verified outcomes continue to be collected and evaluated.",
                         color = Color(0xFFF59E0B),
                         fontSize = 11.sp
                     )
