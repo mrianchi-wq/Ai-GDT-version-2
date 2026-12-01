@@ -50,54 +50,10 @@ class ResultRecognitionEngine {
     }
 
     /**
-     * Pure analytical string matcher with strict disambiguation.
-     * Prevents false positives and avoids guessing when results are ambiguous.
+     * Parse only explicit, whole-word outcome labels. The parser deliberately
+     * prefers INSUFFICIENT_DATA over guessing from short substrings.
      */
-    fun parseOutcomeFromText(text: String): ObservationResult {
-        val hasDragon = text.contains("DRAGON") || text.contains("LONG") || text.contains("竜") || text.contains("龙")
-        val hasTiger = text.contains("TIGER") || text.contains("HU") || text.contains("虎")
-        val hasTie = text.contains("TIE") || text.contains("HE") || text.contains("DRAW") || text.contains("和")
-
-        val matchCount = listOf(hasDragon, hasTiger, hasTie).count { it }
-
-        // If multiple conflicting keywords are present simultaneously in the capture region,
-        // or no keyword is present, strictly flag as INSUFFICIENT_DATA.
-        if (matchCount > 1 || matchCount == 0) {
-            return ObservationResult(
-                outcome = null,
-                rawText = text.take(64),
-                confidence = 0.30f,
-                status = RecognitionStatus.INSUFFICIENT_DATA
-            )
-        }
-
-        return when {
-            hasDragon -> ObservationResult(
-                outcome = Outcome.DRAGON,
-                rawText = "DRAGON",
-                confidence = 0.94f,
-                status = RecognitionStatus.CONFIRMED
-            )
-            hasTiger -> ObservationResult(
-                outcome = Outcome.TIGER,
-                rawText = "TIGER",
-                confidence = 0.94f,
-                status = RecognitionStatus.CONFIRMED
-            )
-            hasTie -> ObservationResult(
-                outcome = Outcome.TIE,
-                rawText = "TIE",
-                confidence = 0.91f,
-                status = RecognitionStatus.CONFIRMED
-            )
-            else -> ObservationResult(
-                outcome = null,
-                rawText = text.take(64),
-                confidence = 0f,
-                status = RecognitionStatus.INSUFFICIENT_DATA
-            )
-        }
-    }
+    fun parseOutcomeFromText(text: String): ObservationResult = OutcomeTextParser.parse(text)
 
     fun release() {
         recognizer.close()
