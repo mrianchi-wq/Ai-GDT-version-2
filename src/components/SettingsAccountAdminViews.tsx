@@ -796,7 +796,7 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-white font-display">
-                    Verified Project Backup Archive
+                    Server Backup Archive
                   </h2>
                   <p className="text-xs text-slate-400">
                     Optional server-side backup archive. Configure AI_GDT_BACKUP_FILE to enable downloads.
@@ -844,7 +844,7 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
                 className="min-h-[44px] px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-xs font-bold text-white flex items-center gap-2 shadow-lg shadow-blue-900/20 transition-all cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                <span>{downloadingBackup ? 'Downloading Backup...' : 'Download Verified Backup (.tar.gz)'}</span>
+                <span>{downloadingBackup ? 'Downloading Backup...' : 'Download Backup (.tar.gz)'}</span>
               </button>
 
               <button
