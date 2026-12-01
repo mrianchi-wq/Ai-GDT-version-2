@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 const BACKGROUNDS = [
   '/backgrounds/dragon-01.svg',
@@ -12,15 +12,16 @@ const BACKGROUNDS = [
 ];
 
 export function RotatingBackground() {
+  const activeIndexRef = useRef(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [previousIndex, setPreviousIndex] = useState(BACKGROUNDS.length - 1);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setActiveIndex((current) => {
-        setPreviousIndex(current);
-        return (current + 1) % BACKGROUNDS.length;
-      });
+      const nextIndex = (activeIndexRef.current + 1) % BACKGROUNDS.length;
+      setPreviousIndex(activeIndexRef.current);
+      activeIndexRef.current = nextIndex;
+      setActiveIndex(nextIndex);
     }, 9000);
 
     return () => window.clearInterval(timer);
