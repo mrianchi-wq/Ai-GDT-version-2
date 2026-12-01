@@ -29,6 +29,7 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'gdt_database.json');
 
 const OWNER_EMAIL = (process.env.AI_GDT_OWNER_EMAIL || 'mrianchi@gmail.com').trim().toLowerCase();
+const SESSION_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const OWNER_EMAILS = new Set<string>(
   [
@@ -171,8 +172,14 @@ interface AuditLogEntry {
   details: string;
 }
 
+type StoredUser = UserProfile & {
+  passwordHash?: string;
+  sessionToken?: string;
+  sessionTokenIssuedAt?: number;
+};
+
 interface DatabaseSchema {
-  users: Record<string, UserProfile & { passwordHash?: string; sessionToken?: string }>;
+  users: Record<string, StoredUser>;
   sessions: Record<string, SessionData>;
   globalBaselineConfig: AnalysisConfig;
   auditLogs: AuditLogEntry[];
@@ -226,6 +233,17 @@ function createSessionToken(role: 'owner' | 'analyst'): string {
   return `tok-${role}-${crypto.randomBytes(32).toString('hex')}`;
 }
 
+function issueSessionToken(user: StoredUser, role: 'owner' | 'analyst'): string {
+  user.sessionToken = createSessionToken(role);
+  user.sessionTokenIssuedAt = Date.now();
+  return user.sessionToken;
+}
+
+function revokeSessionToken(user: StoredUser): void {
+  delete user.sessionToken;
+  delete user.sessionTokenIssuedAt;
+}
+
 function loadDatabase(): DatabaseSchema {
   try {
     if (!fs.existsSync(DATA_DIR)) {
@@ -238,17 +256,18 @@ function loadDatabase(): DatabaseSchema {
         // One-time credential rotation for the public-repository seed database.
         // This invalidates any session tokens that may have been committed before
         // the repository was hardened, then persists the new random tokens.
-        if (parsed.authVersion !== 2) {
+        if (parsed.authVersion !== 3) {
+          // Rotate all previously issued tokens and begin tracking a 30-day absolute lifetime.
           for (const user of Object.values(parsed.users)) {
-            user.sessionToken = createSessionToken(user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
+            issueSessionToken(user, user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
           }
-          parsed.authVersion = 2;
+          parsed.authVersion = 3;
           saveDatabase(parsed);
         } else {
           let changed = false;
           for (const user of Object.values(parsed.users)) {
-            if (!user.sessionToken) {
-              user.sessionToken = createSessionToken(user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
+            if (!user.sessionToken || !Number.isFinite(user.sessionTokenIssuedAt)) {
+              issueSessionToken(user, user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
               changed = true;
             }
           }
@@ -277,7 +296,8 @@ function loadDatabase(): DatabaseSchema {
         role: 'PUBLIC_ANALYST',
         createdAt: now,
         lastActiveAt: now,
-        sessionToken: createSessionToken('analyst'),
+        sessionToken: '',
+        sessionTokenIssuedAt: Date.now(),
       },
       [ownerUserId]: {
         id: ownerUserId,
@@ -286,7 +306,8 @@ function loadDatabase(): DatabaseSchema {
         role: 'OWNER_ADMIN',
         createdAt: now,
         lastActiveAt: now,
-        sessionToken: createSessionToken('owner'),
+        sessionToken: '',
+        sessionTokenIssuedAt: Date.now(),
       },
     },
     sessions: {
@@ -305,6 +326,8 @@ function loadDatabase(): DatabaseSchema {
     ],
   };
 
+  issueSessionToken(initialDb.users[defaultUserId], 'analyst');
+  issueSessionToken(initialDb.users[ownerUserId], 'owner');
   saveDatabase(initialDb);
   return initialDb;
 }
@@ -340,12 +363,20 @@ function recordAudit(user: UserProfile, action: string, details: string) {
 
 function getAuthenticatedUserFromRequest(
   req: Request
-): (UserProfile & { passwordHash?: string; sessionToken?: string }) | null {
+): StoredUser | null {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice(7).trim();
   if (!token) return null;
-  return Object.values(db.users).find((user) => user.sessionToken === token) || null;
+  const matched = Object.values(db.users).find((user) => user.sessionToken === token);
+  if (!matched) return null;
+  const issuedAt = matched.sessionTokenIssuedAt;
+  if (!Number.isFinite(issuedAt) || Date.now() - (issuedAt as number) >= SESSION_TOKEN_TTL_MS) {
+    revokeSessionToken(matched);
+    saveDatabase(db);
+    return null;
+  }
+  return matched;
 }
 
 function toPublicUser(user: UserProfile): UserProfile {
@@ -363,7 +394,7 @@ function createGuestSession(): { user: UserProfile; token: string } {
   const now = new Date().toISOString();
   const id = `usr-guest-${crypto.randomBytes(12).toString('hex')}`;
   const token = createSessionToken('analyst');
-  const guest: UserProfile & { sessionToken: string } = {
+  const guest: StoredUser = {
     id,
     email: `guest-${id}@aigdt.local`,
     displayName: 'Guest Analyst',
@@ -371,6 +402,7 @@ function createGuestSession(): { user: UserProfile; token: string } {
     createdAt: now,
     lastActiveAt: now,
     sessionToken: token,
+    sessionTokenIssuedAt: Date.now(),
   };
   db.users[id] = guest;
   recordAudit(guest, 'GUEST_SESSION_CREATED', 'Isolated guest workspace created.');
@@ -542,7 +574,7 @@ async function startServer() {
 
       const ownerUser = db.users['usr-owner-admin-01'];
       // Rotate on every successful owner login so earlier sessions are revoked.
-      ownerUser.sessionToken = createSessionToken('owner');
+      issueSessionToken(ownerUser, 'owner');
       ownerUser.lastActiveAt = new Date().toISOString();
       if (displayName && displayName.trim()) {
         ownerUser.displayName = displayName.trim();
@@ -579,7 +611,7 @@ async function startServer() {
 
     const now = new Date().toISOString();
     const analystUser: UserProfile & { sessionToken: string } = existing
-      ? { ...existing, sessionToken: existing.sessionToken || createSessionToken('analyst') }
+      ? { ...existing, sessionToken: existing.sessionToken || createSessionToken('analyst'), sessionTokenIssuedAt: existing.sessionTokenIssuedAt || Date.now() }
       : {
           id: `usr-${crypto.randomBytes(12).toString('hex')}`,
           email: cleanEmail,
@@ -588,6 +620,7 @@ async function startServer() {
           createdAt: now,
           lastActiveAt: now,
           sessionToken: createSessionToken('analyst'),
+          sessionTokenIssuedAt: Date.now(),
         };
 
     analystUser.lastActiveAt = now;
@@ -629,7 +662,7 @@ async function startServer() {
     const current = resolveUserFromRequest(req);
     if (current.role === 'OWNER_ADMIN') {
       const ownerRecord = db.users[current.id];
-      if (ownerRecord) ownerRecord.sessionToken = createSessionToken('owner');
+      if (ownerRecord) revokeSessionToken(ownerRecord);
     }
     recordAudit(current, 'ROLE_DOWNGRADE', 'Exited Owner/Admin mode into a fresh isolated guest workspace; prior owner session revoked.');
     saveDatabase(db);
@@ -676,8 +709,7 @@ async function startServer() {
     }
 
     const ownerUser = db.users['usr-owner-admin-01'];
-    const newSessionToken = `tok-owner-${crypto.randomBytes(16).toString('hex')}`;
-    ownerUser.sessionToken = newSessionToken;
+    const newSessionToken = issueSessionToken(ownerUser, 'owner');
     ownerUser.lastActiveAt = new Date().toISOString();
     recordAudit(ownerUser, 'ADMIN_KEY_ROTATED', 'Administrator key rotated. Old key disabled permanently.');
     saveDatabase(db);
@@ -1108,7 +1140,7 @@ async function startServer() {
 
     const safeUsers = Object.fromEntries(
       Object.entries(db.users).map(([id, record]) => {
-        const { sessionToken: _sessionToken, passwordHash: _passwordHash, ...safeRecord } = record;
+        const { sessionToken: _sessionToken, sessionTokenIssuedAt: _sessionTokenIssuedAt, passwordHash: _passwordHash, ...safeRecord } = record;
         return [id, safeRecord];
       })
     );
