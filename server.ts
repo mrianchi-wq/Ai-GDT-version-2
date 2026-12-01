@@ -375,6 +375,23 @@ function resolveUserFromRequest(req: Request): UserProfile {
   return toPublicUser(fallback);
 }
 
+function getAuthorizedSession(
+  req: Request,
+  res: Response,
+  sessionId: string
+): SessionData | null {
+  const session = db.sessions[sessionId];
+  const user = resolveUserFromRequest(req);
+  if (!session || (user.role !== 'OWNER_ADMIN' && session.userId !== user.id)) {
+    res.status(404).json({
+      error: 'SESSION_NOT_FOUND',
+      message: `Session ${sessionId} not found.`,
+    });
+    return null;
+  }
+  return session;
+}
+
 function createRateLimiter(maxAttempts: number, windowMs: number) {
   const buckets = new Map<string, { count: number; resetAt: number }>();
   return (req: Request, res: Response, next: NextFunction) => {
@@ -670,7 +687,7 @@ async function startServer() {
   app.get('/api/sessions', (req, res) => {
     const user = resolveUserFromRequest(req);
     const allSessions = Object.values(db.sessions)
-      .filter((s) => s.userId === user.id || user.role === 'OWNER_ADMIN' || s.userId === 'usr-public-analyst-01')
+      .filter((s) => user.role === 'OWNER_ADMIN' || s.userId === user.id)
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 
     res.json({
@@ -709,12 +726,8 @@ async function startServer() {
   });
 
   app.get('/api/sessions/:sessionId', (req, res) => {
-    const { sessionId } = req.params;
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, req.params.sessionId);
+    if (!session) return;
     res.json({
       session,
       analysis: analyzeSession(session),
@@ -731,11 +744,8 @@ async function startServer() {
       confidenceScore?: number;
     };
 
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, sessionId);
+    if (!session) return;
 
     if (session.status === 'PAUSED') {
       res.status(400).json({
@@ -771,11 +781,8 @@ async function startServer() {
   app.post('/api/sessions/:sessionId/undo', (req, res) => {
     const user = resolveUserFromRequest(req);
     const { sessionId } = req.params;
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, sessionId);
+    if (!session) return;
 
     if (session.rounds.length === 0) {
       res.status(400).json({
@@ -814,11 +821,8 @@ async function startServer() {
   app.post('/api/sessions/:sessionId/clear', (req, res) => {
     const user = resolveUserFromRequest(req);
     const { sessionId } = req.params;
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, sessionId);
+    if (!session) return;
 
     const now = new Date().toISOString();
     const updatedSession: SessionData = {
@@ -842,11 +846,8 @@ async function startServer() {
   app.patch('/api/sessions/:sessionId', (req, res) => {
     const user = resolveUserFromRequest(req);
     const { sessionId } = req.params;
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, sessionId);
+    if (!session) return;
 
     const { status, name, analysisConfig, analystNotes } = req.body as {
       status?: SessionStatus;
@@ -884,20 +885,27 @@ async function startServer() {
   app.delete('/api/sessions/:sessionId', (req, res) => {
     const user = resolveUserFromRequest(req);
     const { sessionId } = req.params;
-    if (!db.sessions[sessionId]) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const ownedSession = getAuthorizedSession(req, res, sessionId);
+    if (!ownedSession) return;
 
     delete db.sessions[sessionId];
     recordAudit(user, 'SESSION_DELETED', `Deleted session ${sessionId}`);
 
-    if (Object.keys(db.sessions).length === 0) {
-      const fresh = createSeedSession(user.id);
-      fresh.rounds = [];
-      fresh.learningState = createInitialLearningState();
-      fresh.observationState = createInitialObservationState();
-      db.sessions[fresh.sessionId] = fresh;
+    if (Object.keys(db.sessions).filter((id) => db.sessions[id].userId === user.id).length === 0) {
+      const now = new Date().toISOString();
+      const freshId = `GDT-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+      db.sessions[freshId] = {
+        sessionId: freshId,
+        userId: user.id,
+        name: 'Primary Analytical Session',
+        createdAt: now,
+        updatedAt: now,
+        status: 'ACTIVE',
+        rounds: [],
+        analysisConfig: { ...db.globalBaselineConfig },
+        observationState: createInitialObservationState(),
+        learningState: createInitialLearningState(),
+      };
     }
 
     saveDatabase(db);
