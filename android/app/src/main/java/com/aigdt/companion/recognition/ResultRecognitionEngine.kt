@@ -66,10 +66,10 @@ class ResultRecognitionEngine {
         fun parseOutcomeFromText(text: String): ObservationResult {
             val matches = text.uppercase(Locale.ROOT)
                 .lineSequence()
-                .mapNotNull { line ->
+                .flatMap { line ->
                     resultLinePatterns.flatMap { pattern ->
                         pattern.findAll(line).mapNotNull { it.groupValues.getOrNull(1) }.toList()
-                    }.firstOrNull()
+                    }
                 }
                 .map { token -> if (token == "DRAW") "TIE" else token }
                 .toSet()
