@@ -38,7 +38,7 @@ npm run test:server
 
 ## Android development
 
-Requirements: JDK 17 and Android SDK 34.
+Requirements: JDK 17 and Android SDK 36 (Android 16).
 
 ```bash
 cd android
