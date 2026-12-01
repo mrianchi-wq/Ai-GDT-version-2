@@ -174,6 +174,9 @@ interface AuditLogEntry {
 
 type StoredUser = UserProfile & {
   passwordHash?: string;
+  // Only a SHA-256 digest of the high-entropy bearer token is persisted.
+  sessionTokenHash?: string;
+  // Accepted only while migrating legacy database records.
   sessionToken?: string;
   sessionTokenIssuedAt?: number;
 };
@@ -233,13 +236,20 @@ function createSessionToken(role: 'owner' | 'analyst'): string {
   return `tok-${role}-${crypto.randomBytes(32).toString('hex')}`;
 }
 
+function hashSessionToken(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
 function issueSessionToken(user: StoredUser, role: 'owner' | 'analyst'): string {
-  user.sessionToken = createSessionToken(role);
+  const token = createSessionToken(role);
+  user.sessionTokenHash = hashSessionToken(token);
+  delete user.sessionToken;
   user.sessionTokenIssuedAt = Date.now();
-  return user.sessionToken;
+  return token;
 }
 
 function revokeSessionToken(user: StoredUser): void {
+  delete user.sessionTokenHash;
   delete user.sessionToken;
   delete user.sessionTokenIssuedAt;
 }
@@ -256,18 +266,21 @@ function loadDatabase(): DatabaseSchema {
         // One-time credential rotation for the public-repository seed database.
         // This invalidates any session tokens that may have been committed before
         // the repository was hardened, then persists the new random tokens.
-        if (parsed.authVersion !== 3) {
-          // Rotate all previously issued tokens and begin tracking a 30-day absolute lifetime.
+        if (parsed.authVersion !== 4) {
+          // Rotate all legacy bearer tokens and persist only their SHA-256 digests.
           for (const user of Object.values(parsed.users)) {
             issueSessionToken(user, user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
           }
-          parsed.authVersion = 3;
+          parsed.authVersion = 4;
           saveDatabase(parsed);
         } else {
           let changed = false;
           for (const user of Object.values(parsed.users)) {
-            if (!user.sessionToken || !Number.isFinite(user.sessionTokenIssuedAt)) {
+            if (!user.sessionTokenHash || !Number.isFinite(user.sessionTokenIssuedAt)) {
               issueSessionToken(user, user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
+              changed = true;
+            } else if (user.sessionToken) {
+              delete user.sessionToken;
               changed = true;
             }
           }
@@ -296,7 +309,7 @@ function loadDatabase(): DatabaseSchema {
         role: 'PUBLIC_ANALYST',
         createdAt: now,
         lastActiveAt: now,
-        sessionToken: '',
+        sessionTokenHash: '',
         sessionTokenIssuedAt: Date.now(),
       },
       [ownerUserId]: {
@@ -368,7 +381,11 @@ function getAuthenticatedUserFromRequest(
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice(7).trim();
   if (!token) return null;
-  const matched = Object.values(db.users).find((user) => user.sessionToken === token);
+  const tokenHash = hashSessionToken(token);
+  const matched = Object.values(db.users).find((user) =>
+    typeof user.sessionTokenHash === 'string' &&
+    constantTimeEquals(user.sessionTokenHash, tokenHash)
+  );
   if (!matched) return null;
   const issuedAt = matched.sessionTokenIssuedAt;
   if (!Number.isFinite(issuedAt) || Date.now() - (issuedAt as number) >= SESSION_TOKEN_TTL_MS) {
@@ -401,7 +418,7 @@ function createGuestSession(): { user: UserProfile; token: string } {
     role: 'PUBLIC_ANALYST',
     createdAt: now,
     lastActiveAt: now,
-    sessionToken: token,
+    sessionTokenHash: hashSessionToken(token),
     sessionTokenIssuedAt: Date.now(),
   };
   db.users[id] = guest;
@@ -524,10 +541,11 @@ async function startServer() {
 
   app.get('/api/auth/me', (req, res) => {
     const authenticated = getAuthenticatedUserFromRequest(req);
-    if (authenticated?.sessionToken) {
+    if (authenticated) {
       authenticated.lastActiveAt = new Date().toISOString();
       saveDatabase(db);
-      res.json({ user: toPublicUser(authenticated), token: authenticated.sessionToken });
+      // Do not echo bearer credentials back to authenticated clients.
+      res.json({ user: toPublicUser(authenticated) });
       return;
     }
 
@@ -587,7 +605,7 @@ async function startServer() {
 
       const ownerUser = db.users['usr-owner-admin-01'];
       // Rotate on every successful owner login so earlier sessions are revoked.
-      issueSessionToken(ownerUser, 'owner');
+      const ownerSessionToken = issueSessionToken(ownerUser, 'owner');
       ownerUser.lastActiveAt = new Date().toISOString();
       if (displayName && displayName.trim()) {
         ownerUser.displayName = displayName.trim();
@@ -604,7 +622,7 @@ async function startServer() {
           createdAt: ownerUser.createdAt,
           lastActiveAt: ownerUser.lastActiveAt,
         },
-        token: ownerUser.sessionToken,
+        token: ownerSessionToken,
       });
       return;
     }
@@ -624,7 +642,7 @@ async function startServer() {
 
     const now = new Date().toISOString();
     const analystUser: StoredUser = existing
-      ? { ...existing, sessionToken: existing.sessionToken || createSessionToken('analyst'), sessionTokenIssuedAt: existing.sessionTokenIssuedAt || Date.now() }
+      ? { ...existing }
       : {
           id: `usr-${crypto.randomBytes(12).toString('hex')}`,
           email: cleanEmail,
@@ -632,9 +650,8 @@ async function startServer() {
           role: 'PUBLIC_ANALYST',
           createdAt: now,
           lastActiveAt: now,
-          sessionToken: createSessionToken('analyst'),
-          sessionTokenIssuedAt: Date.now(),
         };
+    const analystSessionToken = issueSessionToken(analystUser, 'analyst');
 
     analystUser.lastActiveAt = now;
     if (displayName && displayName.trim()) {
@@ -667,7 +684,7 @@ async function startServer() {
 
     res.json({
       user: toPublicUser(analystUser),
-      token: analystUser.sessionToken,
+      token: analystSessionToken,
     });
   });
 
@@ -1153,7 +1170,7 @@ async function startServer() {
 
     const safeUsers = Object.fromEntries(
       Object.entries(db.users).map(([id, record]) => {
-        const { sessionToken: _sessionToken, sessionTokenIssuedAt: _sessionTokenIssuedAt, passwordHash: _passwordHash, ...safeRecord } = record;
+        const { sessionToken: _legacySessionToken, sessionTokenHash: _sessionTokenHash, sessionTokenIssuedAt: _sessionTokenIssuedAt, passwordHash: _passwordHash, ...safeRecord } = record;
         return [id, safeRecord];
       })
     );
