@@ -108,8 +108,8 @@ class AppUpdateManager(private val context: Context) {
             check(response.isSuccessful) { "APK download failed (HTTP ${response.code})." }
             val body = response.body ?: error("The release server returned an empty APK.")
             val contentLength = body.contentLength()
-            check(update.apkSizeBytes in 1..MAX_APK_BYTES) { "The release APK size is invalid or exceeds the safety limit." }
-            check(contentLength in 1..MAX_APK_BYTES) { "The downloaded APK size is invalid or exceeds the safety limit." }
+            check(update.apkSizeBytes > 0L && update.apkSizeBytes <= MAX_APK_BYTES) { "The release APK size is invalid or exceeds the safety limit." }
+            check(contentLength > 0L && contentLength <= MAX_APK_BYTES) { "The downloaded APK size is invalid or exceeds the safety limit." }
             check(contentLength == update.apkSizeBytes) { "Downloaded APK size does not match the release record." }
             val updateDirectory = File(context.cacheDir, "verified-updates").apply { mkdirs() }
             val target = File(updateDirectory, "ai-gdt-update-${update.versionCode}.apk")
@@ -127,7 +127,6 @@ class AppUpdateManager(private val context: Context) {
                 check(packageInfo.packageName == context.packageName) {
                     "The update package identity does not match this AI GDT installation."
                 }
-                @Suppress("DEPRECATION")
                 check(packageInfo.versionCode.toLong() > installedVersionCode()) {
                     "The downloaded APK is not a newer version."
                 }
