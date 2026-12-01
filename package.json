@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "test": "tsx src/engine/verifyCoreEngine.ts",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:server": "node scripts/smoke-server.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
