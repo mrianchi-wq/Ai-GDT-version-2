@@ -31,7 +31,8 @@ This checklist is the release gate for the web application and Android companion
 - [ ] Implement secure pairing so the web dashboard and Android companion can share one authenticated user/session without copying bearer tokens between devices.
 - [x] Removed fixed seeded session tokens, added a one-time auth-version migration that rotates committed seed tokens, and now generate cryptographically random session tokens.
 - [x] First-time owner-key setup now requires the authorized owner email plus `AI_GDT_ADMIN_SETUP_TOKEN` from deployment secrets.
-- [x] Added in-memory rate limits to login and first-time owner-key setup endpoints.\n- [ ] Add persistent lockout/backoff, session expiry, and session revocation.
+- [x] Added in-memory rate limits to login and first-time owner-key setup endpoints.
+- [ ] Add persistent lockout/backoff, session expiry, and session revocation.
 - [x] New owner keys are stored with salted scrypt hashes; successful legacy SHA-256 key verification migrates the stored hash to scrypt.
 
 ### P0 — Android observation reliability
