@@ -25,6 +25,9 @@ import {
   purgeEmptySessionsAdmin,
   setupAdminKey,
   updateAdminGlobalConfig,
+  requestOwnerPasswordRecovery,
+  verifyOwnerPasswordRecovery,
+  resetOwnerPassword,
 } from '../services/gdtApiService';
 
 // AREA 8: SETTINGS VIEW
@@ -348,6 +351,11 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
   const [backupDownloadError, setBackupDownloadError] = useState<string | null>(null);
   const [generatedTicket, setGeneratedTicket] = useState<string | null>(null);
   const [showKeyRotation, setShowKeyRotation] = useState(false);
+  const [recoveryStep, setRecoveryStep] = useState<'idle' | 'code' | 'reset'>('idle');
+  const [recoveryChallengeId, setRecoveryChallengeId] = useState('');
+  const [recoveryResetToken, setRecoveryResetToken] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
 
   const isOwner = user.role === 'OWNER_ADMIN';
 
@@ -400,27 +408,76 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
     }
   };
 
-  const handleEstablishNewKey = async (e: React.FormEvent) => {
+  const handleRequestOwnerRecovery = async () => {
+    setAuthError(null);
+    setRecoveryBusy(true);
+    try {
+      const result = await requestOwnerPasswordRecovery(ownerEmailInput);
+      if (result.challengeId) {
+        setRecoveryChallengeId(result.challengeId);
+        setRecoveryStep('code');
+      }
+      setAdminNotice(result.message);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Unable to request owner recovery.');
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const handleVerifyOwnerRecoveryCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    if (!newKeyInput || newKeyInput.length < 8) {
-      setAuthError('New Administrator Key must be at least 8 characters long.');
+    setRecoveryBusy(true);
+    try {
+      const result = await verifyOwnerPasswordRecovery(recoveryChallengeId, recoveryCode);
+      setRecoveryResetToken(result.resetToken);
+      setRecoveryStep('reset');
+      setRecoveryCode('');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'The verification code could not be verified.');
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const handleResetOwnerPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    if (newKeyInput.length < 12) {
+      setAuthError('Choose a password with at least 12 characters.');
       return;
     }
     if (newKeyInput !== confirmKeyInput) {
-      setAuthError('New keys do not match. Please re-enter.');
+      setAuthError('The new passwords do not match.');
       return;
     }
+    setRecoveryBusy(true);
     try {
-      const res = await setupAdminKey(ownerEmailInput, newKeyInput);
-      onUserUpdated(res.user);
-      setNeedsKeyReset(false);
+      const result = await resetOwnerPassword(recoveryResetToken, newKeyInput);
+      onUserUpdated(result.user);
+      setRecoveryStep('idle');
+      setRecoveryChallengeId('');
+      setRecoveryResetToken('');
       setNewKeyInput('');
       setConfirmKeyInput('');
-      setAdminNotice('New Administrator Access Key established successfully.');
+      setNeedsKeyReset(false);
+      setAdminNotice('Master Owner password updated. You are now signed in.');
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Failed to establish administrator key.');
+      setAuthError(err instanceof Error ? err.message : 'Unable to reset Master Owner password.');
+    } finally {
+      setRecoveryBusy(false);
     }
+  };
+
+  const cancelOwnerRecovery = () => {
+    setRecoveryStep('idle');
+    setRecoveryChallengeId('');
+    setRecoveryResetToken('');
+    setRecoveryCode('');
+    setNewKeyInput('');
+    setConfirmKeyInput('');
+    setAuthError(null);
   };
 
   const handleDownloadBackup = async () => {
@@ -513,123 +570,98 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
           </p>
         </div>
 
-        {needsKeyReset ? (
-          <form onSubmit={handleEstablishNewKey} className="space-y-4">
-            <div className="rounded-xl border border-amber-500/50 bg-amber-950/20 p-4 text-xs text-amber-200 flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+        {recoveryStep === 'idle' ? (
+          <div className="space-y-4">
+            {needsKeyReset && (
+              <div className="rounded-xl border border-amber-500/50 bg-amber-950/20 p-4 text-xs text-amber-200">
+                The Master Owner key is not active. Verify your registered email to establish a new password.
+              </div>
+            )}
+            <form onSubmit={handleElevateOwner} className="space-y-4">
               <div>
-                <div className="font-semibold text-white">Security Rotation Required</div>
-                <div className="mt-1 text-slate-300 leading-relaxed">
-                  The previous administrator key has been revoked and permanently disabled. Please establish
-                  a new private Administrator Access Key of your choice below.
-                </div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Registered Master Owner Email</label>
+                <input
+                  type="email"
+                  autoComplete="username"
+                  value={ownerEmailInput}
+                  onChange={(e) => setOwnerEmailInput(e.target.value)}
+                  required
+                  className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500"
+                />
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Authorized Owner Email
-              </label>
-              <input
-                type="email"
-                value={ownerEmailInput}
-                onChange={(e) => setOwnerEmailInput(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                New Private Administrator Access Key (min 8 chars)
-              </label>
-              <input
-                type="password"
-                value={newKeyInput}
-                onChange={(e) => setNewKeyInput(e.target.value)}
-                placeholder="Choose your new private secret key..."
-                className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Confirm New Private Administrator Key
-              </label>
-              <input
-                type="password"
-                value={confirmKeyInput}
-                onChange={(e) => setConfirmKeyInput(e.target.value)}
-                placeholder="Confirm new secret key..."
-                className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            {authError && (
-              <div className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-xs text-red-200">
-                {authError}
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Master Owner Password</label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={accessKeyInput}
+                  onChange={(e) => setAccessKeyInput(e.target.value)}
+                  placeholder="Enter your private owner password"
+                  className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500"
+                />
               </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
-            >
-              <Key className="w-4 h-4" />
-              <span>Establish New Private Key &amp; Authenticate</span>
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleElevateOwner} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Authorized Owner Email
-              </label>
-              <input
-                type="email"
-                value={ownerEmailInput}
-                onChange={(e) => setOwnerEmailInput(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Server Administrator Access Key
-              </label>
-              <input
-                type="password"
-                value={accessKeyInput}
-                onChange={(e) => setAccessKeyInput(e.target.value)}
-                placeholder="Enter server-side owner verification key..."
-                className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            {authError && (
-              <div className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-xs text-red-200">
-                {authError}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
-            >
-              <Lock className="w-4 h-4" />
-              <span>Verify Server-Side Owner / Admin Access</span>
-            </button>
-
-            <div className="text-center pt-1">
+              {authError && <div className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-xs text-red-200">{authError}</div>}
+              <button type="submit" className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors">
+                <Lock className="w-4 h-4" /><span>Sign in to Master Owner Console</span>
+              </button>
+            </form>
+            <div className="text-center">
               <button
                 type="button"
-                onClick={() => setNeedsKeyReset(true)}
-                className="text-[11px] text-slate-400 hover:text-amber-400 underline transition-colors"
+                disabled={recoveryBusy}
+                onClick={handleRequestOwnerRecovery}
+                className="text-[11px] text-slate-400 hover:text-amber-400 underline disabled:opacity-50"
               >
-                Need to set or rotate private administrator key?
+                {recoveryBusy ? 'Requesting verification code…' : 'Forgot Master Owner password? Send email code'}
               </button>
             </div>
+          </div>
+        ) : recoveryStep === 'code' ? (
+          <form onSubmit={handleVerifyOwnerRecoveryCode} className="space-y-4">
+            <div className="rounded-xl border border-amber-500/40 bg-amber-950/20 p-4 text-xs text-slate-300">
+              Enter the six-digit code sent to the registered Master Owner email. The code expires after 10 minutes and can be used once.
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">Email verification code</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                pattern="[0-9]{6}"
+                required
+                value={recoveryCode}
+                onChange={(e) => setRecoveryCode(e.target.value.replace(/\\D/g, '').slice(0, 6))}
+                className="w-full min-h-[48px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-center text-lg tracking-[0.5em] text-white font-mono focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            {authError && <div className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-xs text-red-200">{authError}</div>}
+            <button type="submit" disabled={recoveryBusy || recoveryCode.length !== 6} className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs disabled:opacity-50">
+              {recoveryBusy ? 'Verifying…' : 'Verify email code'}
+            </button>
+            <button type="button" onClick={cancelOwnerRecovery} className="w-full text-xs text-slate-400 underline">Cancel</button>
+          </form>
+        ) : (
+          <form onSubmit={handleResetOwnerPassword} className="space-y-4">
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-4 text-xs text-slate-300">
+              Email verified. Choose your new Master Owner password. Use at least 12 characters and do not share it in chat.
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">New Master Owner password</label>
+              <input type="password" autoComplete="new-password" minLength={12} maxLength={256} required value={newKeyInput} onChange={(e) => setNewKeyInput(e.target.value)} className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">Confirm new password</label>
+              <input type="password" autoComplete="new-password" minLength={12} maxLength={256} required value={confirmKeyInput} onChange={(e) => setConfirmKeyInput(e.target.value)} className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500" />
+            </div>
+            {authError && <div className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-xs text-red-200">{authError}</div>}
+            <button type="submit" disabled={recoveryBusy} className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs disabled:opacity-50">
+              {recoveryBusy ? 'Updating password…' : 'Set new password & sign in'}
+            </button>
+            <button type="button" onClick={cancelOwnerRecovery} className="w-full text-xs text-slate-400 underline">Cancel</button>
           </form>
         )}
+
       </div>
     );
   }
