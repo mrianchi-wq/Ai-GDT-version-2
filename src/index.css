@@ -34,3 +34,45 @@
   }
 }
 
+/* Persistent Dragon/Tiger cinematic backdrop. Kept behind all app controls. */
+.gdt-rotating-background {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #070B14;
+}
+
+.gdt-background-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: opacity 2400ms ease-in-out;
+  will-change: opacity;
+}
+
+.gdt-background-previous {
+  opacity: 0;
+}
+
+.gdt-background-active {
+  opacity: 1;
+}
+
+.gdt-background-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(3, 7, 18, 0.76) 0%, rgba(3, 7, 18, 0.48) 48%, rgba(3, 7, 18, 0.30) 100%),
+    linear-gradient(180deg, rgba(3, 7, 18, 0.36) 0%, rgba(3, 7, 18, 0.12) 48%, rgba(3, 7, 18, 0.68) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gdt-background-image {
+    transition: none;
+  }
+}
