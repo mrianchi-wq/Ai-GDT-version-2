@@ -38,7 +38,7 @@ jobs:
 
   android:
     name: Android companion debug build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
