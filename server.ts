@@ -100,13 +100,24 @@ function verifyAdminKey(inputKey: string | undefined): {
   if (REVOKED_ADMIN_KEYS.has(cleanKey)) {
     return { valid: false, reason: 'KEY_REVOKED' };
   }
-
   const { keyHash, requiresSetup } = getOrInitializeAdminKey();
-  if (requiresSetup) {
-    return { valid: false, reason: 'KEY_SETUP_REQUIRED' };
+  if (requiresSetup) return { valid: false, reason: 'KEY_SETUP_REQUIRED' };
+
+  const parts = keyHash.split('$');
+  if (parts[0] === 'scrypt' && parts[1] && parts[2]) {
+    const actualHash = crypto.scryptSync(cleanKey, parts[1], 64).toString('hex');
+    return constantTimeEquals(actualHash, parts[2])
+      ? { valid: true, reason: 'OK' }
+      : { valid: false, reason: 'KEY_INVALID' };
   }
 
-  const [scheme, salt, expectedHash] = keyHash.split('
+  // Backward-compatible one-time migration from the previous SHA-256 format.
+  const legacyHash = crypto.createHash('sha256').update(cleanKey).digest('hex');
+  if (constantTimeEquals(legacyHash, keyHash)) {
+    fs.writeFileSync(ADMIN_KEY_FILE, hashAdminKey(cleanKey), { mode: 0o600 });
+    return { valid: true, reason: 'OK' };
+  }
+  return { valid: false, reason: 'KEY_INVALID' };
 }
 
 function rotateAdminKey(newKey: string): { success: boolean; error?: string } {
