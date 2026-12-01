@@ -403,6 +403,11 @@ function resolveUserFromRequest(req: Request): UserProfile {
   };
 }
 
+function canAccessSession(req: Request, session: SessionData): boolean {
+  const user = resolveUserFromRequest(req);
+  return user.role === 'OWNER_ADMIN' || session.userId === user.id;
+}
+
 function requireOwnerAdmin(req: Request, res: Response, next: NextFunction) {
   const user = resolveUserFromRequest(req);
   if (user.role !== 'OWNER_ADMIN') {
@@ -714,10 +719,10 @@ async function startServer() {
     const currentUser = resolveUserFromRequest(req);
     const isAlreadyOwner = currentUser.role === 'OWNER_ADMIN';
 
-    if (!isAlreadyOwner && (!isOwner || !requiresSetup)) {
+    if (!isAlreadyOwner) {
       res.status(403).json({
         error: 'ACCESS_DENIED',
-        message: 'Only the authorized owner can establish or rotate the administrator access key.',
+        message: 'An authenticated Master Owner session is required. Use registered-email recovery if the owner password is unavailable.',
       });
       return;
     }
@@ -753,7 +758,7 @@ async function startServer() {
   app.get('/api/sessions', (req, res) => {
     const user = resolveUserFromRequest(req);
     const allSessions = Object.values(db.sessions)
-      .filter((s) => s.userId === user.id || user.role === 'OWNER_ADMIN' || s.userId === 'usr-public-analyst-01')
+      .filter((s) => s.userId === user.id || user.role === 'OWNER_ADMIN')
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 
     res.json({
@@ -798,6 +803,10 @@ async function startServer() {
       res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
       return;
     }
+    if (!canAccessSession(req, session)) {
+      res.status(403).json({ error: 'SESSION_ACCESS_DENIED', message: 'You do not have access to this session.' });
+      return;
+    }
     res.json({
       session,
       analysis: analyzeSession(session),
@@ -820,6 +829,10 @@ async function startServer() {
       return;
     }
 
+    if (!canAccessSession(req, session)) {
+      res.status(403).json({ error: 'SESSION_ACCESS_DENIED', message: 'You do not have access to this session.' });
+      return;
+    }
     if (session.status === 'PAUSED') {
       res.status(400).json({
         error: 'SESSION_PAUSED',
@@ -860,6 +873,10 @@ async function startServer() {
       return;
     }
 
+    if (!canAccessSession(req, session)) {
+      res.status(403).json({ error: 'SESSION_ACCESS_DENIED', message: 'You do not have access to this session.' });
+      return;
+    }
     if (session.rounds.length === 0) {
       res.status(400).json({
         error: 'EMPTY_SESSION',
@@ -903,6 +920,10 @@ async function startServer() {
       return;
     }
 
+    if (!canAccessSession(req, session)) {
+      res.status(403).json({ error: 'SESSION_ACCESS_DENIED', message: 'You do not have access to this session.' });
+      return;
+    }
     const now = new Date().toISOString();
     const updatedSession: SessionData = {
       ...session,
@@ -931,6 +952,10 @@ async function startServer() {
       return;
     }
 
+    if (!canAccessSession(req, session)) {
+      res.status(403).json({ error: 'SESSION_ACCESS_DENIED', message: 'You do not have access to this session.' });
+      return;
+    }
     const { status, name, analysisConfig, analystNotes } = req.body as {
       status?: SessionStatus;
       name?: string;
@@ -972,6 +997,10 @@ async function startServer() {
       return;
     }
 
+    if (!canAccessSession(req, db.sessions[sessionId])) {
+      res.status(403).json({ error: 'SESSION_ACCESS_DENIED', message: 'You do not have access to this session.' });
+      return;
+    }
     delete db.sessions[sessionId];
     recordAudit(user, 'SESSION_DELETED', `Deleted session ${sessionId}`);
 
@@ -1036,6 +1065,10 @@ async function startServer() {
         learningState: createInitialLearningState(),
       };
     } else {
+      if (!canAccessSession(req, db.sessions[targetSessionId])) {
+        res.status(403).json({ error: 'SESSION_ACCESS_DENIED', message: 'You do not have access to the target session.' });
+        return;
+      }
       session = { ...db.sessions[targetSessionId] };
       if (mode === 'REPLACE') {
         session.rounds = [];
