@@ -1,5 +1,5 @@
 run-name: AI GDT Android phone-readiness build
-name: AI GDT Android overlay verification
+name: AI GDT Android 16 and release build verification
 
 on:
   push:
@@ -48,11 +48,11 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-36 build-tools;36.0.0
-      - name: Build APK and compile tests
+      - name: Build debug and release variants, AAB, and compile tests
         working-directory: android
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon clean testDebugUnitTest assembleDebug assembleDebugAndroidTest
+          ./gradlew --no-daemon clean testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease bundleRelease
       - name: Upload debug APK for device testing
         if: success()
         uses: actions/upload-artifact@v4
