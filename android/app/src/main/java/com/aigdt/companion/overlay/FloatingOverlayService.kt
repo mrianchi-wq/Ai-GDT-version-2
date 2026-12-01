@@ -77,6 +77,7 @@ class FloatingOverlayService : Service() {
             return START_NOT_STICKY
         }
         // Keep the user-requested overlay alive while another app is in the foreground.
+        apiClient.updateBaseUrl(ObservationForegroundService.observationState.value.backendUrl)
         startForeground(NOTIFICATION_ID, buildNotification())
 
         if (!Settings.canDrawOverlays(this)) {
