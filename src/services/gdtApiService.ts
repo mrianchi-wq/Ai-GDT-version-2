@@ -45,9 +45,9 @@ export interface AdminOverviewData {
 
 export function getStoredToken(): string {
   try {
-    return localStorage.getItem(STORAGE_KEYS.TOKEN) || 'tok-public-analyst-default';
+    return localStorage.getItem(STORAGE_KEYS.TOKEN) || '';
   } catch {
-    return 'tok-public-analyst-default';
+    return '';
   }
 }
 
@@ -162,13 +162,12 @@ export async function fetchInitialWorkspace(): Promise<{
   isOfflineFallback: boolean;
 }> {
   try {
-    const [authRes, sessionsRes] = await Promise.all([
-      apiRequest<{ user: UserProfile; token: string }>('/api/auth/me'),
-      apiRequest<{ sessions: SessionData[] }>('/api/sessions'),
-    ]);
-
+    // Establish or refresh the private guest/account session first. The
+    // returned bearer token is required for all subsequent workspace requests.
+    const authRes = await apiRequest<{ user: UserProfile; token: string }>('/api/auth/me');
     saveStoredAuth(authRes.user, authRes.token);
 
+    const sessionsRes = await apiRequest<{ sessions: SessionData[] }>('/api/sessions');
     let sessions = sessionsRes.sessions;
     if (!sessions || sessions.length === 0) {
       const created = await apiRequest<{ session: SessionData }>('/api/sessions', {
