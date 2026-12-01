@@ -16,3 +16,4 @@ android/.keys/
 data/.admin_key
 data/.admin_key.tmp
 data/*.tmp
+data/gdt_database.json
