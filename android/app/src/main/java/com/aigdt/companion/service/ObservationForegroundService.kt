@@ -18,6 +18,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import com.aigdt.companion.BuildConfig
 import com.aigdt.companion.MainActivity
 import com.aigdt.companion.model.CompanionObservationState
 import com.aigdt.companion.model.ObservationStatus
