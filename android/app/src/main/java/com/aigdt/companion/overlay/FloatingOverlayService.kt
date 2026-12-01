@@ -15,6 +15,7 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import com.aigdt.companion.R
 import com.aigdt.companion.model.ObservationStatus
@@ -78,12 +79,13 @@ class FloatingOverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             layoutType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = 24
-            y = 120
+            // Start near the top-right, leaving the game visible underneath.
+            gravity = Gravity.TOP or Gravity.END
+            x = (16 * resources.displayMetrics.density).toInt()
+            y = (80 * resources.displayMetrics.density).toInt()
         }
 
         // Enable Drag / Repositioning via top header and icon handle
@@ -102,9 +104,17 @@ class FloatingOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = initialX + (event.rawX - initialTouchX).toInt()
-                    params.y = initialY + (event.rawY - initialTouchY).toInt()
-                    windowManager?.updateViewLayout(overlayView, params)
+                    // With END gravity, moving right decreases the right-side offset.
+                    val metrics = resources.displayMetrics
+                    val maxX = (metrics.widthPixels - (overlayView?.width ?: 0)).coerceAtLeast(0)
+                    val maxY = (metrics.heightPixels - (overlayView?.height ?: 0)).coerceAtLeast(0)
+                    params.x = (initialX - (event.rawX - initialTouchX).toInt()).coerceIn(0, maxX)
+                    params.y = (initialY + (event.rawY - initialTouchY).toInt()).coerceIn(0, maxY)
+                    try {
+                        windowManager?.updateViewLayout(overlayView, params)
+                    } catch (_: IllegalArgumentException) {
+                        // The overlay may have been dismissed while a drag event was in flight.
+                    }
                     true
                 }
                 else -> false
@@ -233,10 +243,23 @@ class FloatingOverlayService : Service() {
             startService(stopIntent)
         }
 
-        windowManager?.addView(overlayView, params)
+        try {
+            windowManager?.addView(overlayView, params)
+        } catch (_: SecurityException) {
+            // Permission may have been revoked between the Activity check and addView.
+            stopSelf()
+            return
+        } catch (_: WindowManager.BadTokenException) {
+            stopSelf()
+            return
+        }
     }
 
     private fun observeCompanionState() {
+        val recentOutcomes = ArrayDeque<Outcome>()
+        // Do not mislabel the last pre-existing result as a new result when the
+        // overlay starts; only append outcomes observed after this overlay opens.
+        var lastRenderedRound = ObservationForegroundService.observationState.value.totalRoundsObserved
         stateCollectJob = scope.launch {
             ObservationForegroundService.observationState.collectLatest { state ->
                 overlayView?.let { view ->
@@ -248,6 +271,31 @@ class FloatingOverlayService : Service() {
                     val resultText = view.findViewById<TextView>(R.id.tv_overlay_last_result)
                     val pauseResumeBtn = view.findViewById<Button>(R.id.btn_overlay_pause_resume)
                     val miniSummary = view.findViewById<TextView>(R.id.tv_overlay_mini_summary)
+                    val dragonPctText = view.findViewById<TextView>(R.id.tv_overlay_dragon_pct)
+                    val tigerPctText = view.findViewById<TextView>(R.id.tv_overlay_tiger_pct)
+                    val dragonBar = view.findViewById<ProgressBar>(R.id.pb_overlay_dragon)
+                    val tigerBar = view.findViewById<ProgressBar>(R.id.pb_overlay_tiger)
+                    val recentPattern = view.findViewById<TextView>(R.id.tv_overlay_recent_pattern)
+
+                    // Add one chip only when the observed round count advances.
+                    if (state.totalRoundsObserved > lastRenderedRound) {
+                        state.lastDetectedOutcome?.let { outcome ->
+                            recentOutcomes.addLast(outcome)
+                            while (recentOutcomes.size > 10) recentOutcomes.removeFirst()
+                        }
+                        lastRenderedRound = state.totalRoundsObserved
+                    }
+                    recentPattern.text = if (recentOutcomes.isEmpty()) {
+                        "—  —  —  —  —  —  —  —  —  —"
+                    } else {
+                        recentOutcomes.joinToString("   ") { outcome ->
+                            when (outcome) {
+                                Outcome.DRAGON -> "🔵D"
+                                Outcome.TIGER -> "🟠T"
+                                Outcome.TIE -> "🟢Tie"
+                            }
+                        }
+                    }
 
                     // Estimate fields
                     val estimateHeader = view.findViewById<TextView>(R.id.tv_overlay_estimate_header)
@@ -276,6 +324,12 @@ class FloatingOverlayService : Service() {
                     val rounds = state.totalRoundsObserved
                     roundText.text = "Round #${rounds} | D:${stats.dragonCount} T:${stats.tigerCount} E:${stats.tieCount}"
                     countsText.text = "D: ${stats.dragonPct.toInt()}%  T: ${stats.tigerPct.toInt()}%  E: ${stats.tiePct.toInt()}%"
+
+                    // These bars show observed historical frequency, not win probability.
+                    dragonPctText.text = "${stats.dragonPct.toInt()}%"
+                    tigerPctText.text = "${stats.tigerPct.toInt()}%"
+                    dragonBar.progress = stats.dragonPct.toInt().coerceIn(0, 100)
+                    tigerBar.progress = stats.tigerPct.toInt().coerceIn(0, 100)
 
                     val streakOutcome = stats.currentStreakOutcome?.name?.take(1) ?: "—"
                     streakText.text = "Streak: $streakOutcome × ${stats.currentStreakCount}"
@@ -319,7 +373,11 @@ class FloatingOverlayService : Service() {
     override fun onDestroy() {
         stateCollectJob?.cancel()
         if (overlayView != null) {
-            windowManager?.removeView(overlayView)
+            try {
+                windowManager?.removeView(overlayView)
+            } catch (_: IllegalArgumentException) {
+                // View was never attached or has already been removed.
+            }
             overlayView = null
         }
         ObservationForegroundService.updateState { it.copy(isOverlayShowing = false) }

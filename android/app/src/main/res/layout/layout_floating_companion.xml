@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/ll_overlay_root"
-    android:layout_width="220dp"
+    android:layout_width="280dp"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@drawable/bg_overlay_panel"
-    android:elevation="8dp"
-    android:padding="10dp">
+    android:elevation="14dp"
+    android:padding="9dp">
 
     <!-- Top Drag Handle & Window Control Header -->
     <LinearLayout
@@ -30,11 +30,11 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="6dp"
-            android:text="AI GDT COMPANION"
+            android:text="AI GDT"
             android:textColor="#F59E0B"
             android:textStyle="bold"
-            android:textSize="10sp"
-            android:letterSpacing="0.05" />
+            android:textSize="14sp"
+            android:letterSpacing="0.04" />
 
         <!-- Minimize Button -->
         <ImageButton
@@ -84,10 +84,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="OBSERVATION: OFF"
+                android:text="● LIVE ANALYSIS"
                 android:textColor="#38BDF8"
                 android:textStyle="bold"
-                android:textSize="10sp" />
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/tv_overlay_learning_badge"
@@ -96,7 +96,7 @@
                 android:text="LEARN: OFF"
                 android:textColor="#94A3B8"
                 android:textStyle="bold"
-                android:textSize="9sp" />
+                android:textSize="10sp" />
         </LinearLayout>
 
         <TextView
@@ -106,7 +106,7 @@
             android:text="Round #0 | D:0 T:0 E:0"
             android:textColor="#94A3B8"
             android:textSize="10sp"
-            android:layout_marginTop="2dp" />
+            android:layout_marginTop="3dp" />
 
         <!-- Historical Breakdown Row -->
         <LinearLayout
@@ -134,6 +134,110 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <!-- Historical frequency comparison (not a win-probability prediction) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="#142033"
+            android:padding="7dp"
+            android:layout_marginTop="6dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🐉 DRAGON"
+                    android:textColor="#60A5FA"
+                    android:textStyle="bold"
+                    android:textSize="11sp" />
+                <TextView
+                    android:id="@+id/tv_overlay_dragon_pct"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:textSize="16sp" />
+                <ProgressBar
+                    android:id="@+id/pb_overlay_dragon"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressTint="#3B82F6"
+                    android:progressBackgroundTint="#334155" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:text="VS"
+                android:textColor="#FBBF24"
+                android:textStyle="bold"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🐅 TIGER"
+                    android:textColor="#FBBF24"
+                    android:textStyle="bold"
+                    android:textSize="11sp" />
+                <TextView
+                    android:id="@+id/tv_overlay_tiger_pct"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:textSize="16sp" />
+                <ProgressBar
+                    android:id="@+id/pb_overlay_tiger"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressTint="#F59E0B"
+                    android:progressBackgroundTint="#334155" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="RECENT RESULTS · THIS OVERLAY SESSION"
+            android:textColor="#CBD5E1"
+            android:textStyle="bold"
+            android:textSize="9sp" />
+
+        <TextView
+            android:id="@+id/tv_overlay_recent_pattern"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#142033"
+            android:padding="6dp"
+            android:text="—  —  —  —  —  —  —  —  —  —"
+            android:textColor="#E2E8F0"
+            android:textSize="13sp"
+            android:letterSpacing="0.12"
+            android:maxLines="1" />
+
         <!-- Detected Result Readout -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -146,9 +250,9 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="LAST DETECTED RESULT"
+                android:text="LATEST DETECTED OUTCOME"
                 android:textColor="#94A3B8"
-                android:textSize="8sp"
+                android:textSize="9sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -158,8 +262,8 @@
                 android:text="Awaiting Entry"
                 android:textColor="#FFFFFF"
                 android:textStyle="bold"
-                android:textSize="12sp"
-                android:layout_marginTop="1dp" />
+                android:textSize="16sp"
+                android:layout_marginTop="2dp" />
         </LinearLayout>
 
         <!-- Experimental Estimate / Suppressed in Learning Mode -->
@@ -176,9 +280,9 @@
                 android:id="@+id/tv_overlay_estimate_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="EXPERIMENTAL ESTIMATE (UNCERTAIN)"
+                android:text="EXPERIMENTAL SIGNAL · NOT A GUARANTEE"
                 android:textColor="#F59E0B"
-                android:textSize="8sp"
+                android:textSize="9sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -187,7 +291,7 @@
                 android:layout_height="wrap_content"
                 android:text="Awaiting Session Data"
                 android:textColor="#38BDF8"
-                android:textSize="10sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 android:layout_marginTop="1dp" />
 
