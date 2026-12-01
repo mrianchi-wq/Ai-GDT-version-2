@@ -218,6 +218,7 @@ class ObservationForegroundService : LifecycleService() {
                                         observationResult.outcome,
                                         observationResult.confidence,
                                         observationResult.rawText.takeIf { it.startsWith("HISTORY:") },
+                                        observationResult.cardProfileId,
                                         frameBitmap
                                     )
                                 } else {
@@ -249,6 +250,7 @@ class ObservationForegroundService : LifecycleService() {
         outcome: Outcome,
         confidence: Float,
         historySignature: String?,
+        cardProfileId: String?,
         frameBitmap: Bitmap
     ) {
         val currentState = _observationState.value
@@ -268,20 +270,25 @@ class ObservationForegroundService : LifecycleService() {
         // Card OCR is limited to the known Yono portrait card-face regions.
         // Save only when both cards parse and their rank-derived result matches
         // the independently recognized visible history outcome.
-        val dragonCrop = GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.dragonCard)
-        val tigerCrop = GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.tigerCard)
-        val dragonRecognition = try {
-            cardRecognitionEngine.recognizeCardCrop(dragonCrop)
-        } finally {
-            dragonCrop.recycle()
+        val recognizedCards = if (cardProfileId == YonoDragonTigerPortraitProfile.PROFILE_ID) {
+            val dragonCrop = GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.dragonCard)
+            val tigerCrop = GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.tigerCard)
+            val dragonRecognition = try {
+                cardRecognitionEngine.recognizeCardCrop(dragonCrop)
+            } finally {
+                dragonCrop.recycle()
+            }
+            val tigerRecognition = try {
+                cardRecognitionEngine.recognizeCardCrop(tigerCrop)
+            } finally {
+                tigerCrop.recycle()
+            }
+            dragonRecognition.card to tigerRecognition.card
+        } else {
+            null to null
         }
-        val tigerRecognition = try {
-            cardRecognitionEngine.recognizeCardCrop(tigerCrop)
-        } finally {
-            tigerCrop.recycle()
-        }
-        val dragonCard = dragonRecognition.card
-        val tigerCard = tigerRecognition.card
+        val dragonCard = recognizedCards.first
+        val tigerCard = recognizedCards.second
         val cardRoundId = historySignature ?: "${currentState.activeSessionId}-round-${newRounds}"
         val verifiedCardRecord = if (dragonCard != null && tigerCard != null) {
             CardRoundRecord(
@@ -295,6 +302,8 @@ class ObservationForegroundService : LifecycleService() {
         verifiedCardRecord?.let { cardRoundStore.addIfAbsent(it) }
 
         val cardStatusMessage = when {
+            cardProfileId != YonoDragonTigerPortraitProfile.PROFILE_ID ->
+                "Card layout not verified for this game screen"
             dragonCard == null || tigerCard == null ->
                 "Card OCR incomplete; outcome recorded without card details"
             verifiedCardRecord == null ->
