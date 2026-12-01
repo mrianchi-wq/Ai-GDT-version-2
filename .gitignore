@@ -13,3 +13,6 @@ android/app/build/
 android/.keys/
 *.jks
 *.keystore
+data/.admin_key
+data/.admin_key.tmp
+data/*.tmp
