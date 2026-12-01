@@ -306,7 +306,15 @@ class ObservationForegroundService : LifecycleService() {
                 "Card ranks disagree with history result; card round not saved"
             else -> "Both cards verified against history result"
         }
-        val cardRoundsCount = cardRoundStore.readAll().size
+        val cardHistorySummary = cardRoundStore.summary()
+        val cardRoundsCount = cardHistorySummary.totalRounds
+        val cardHistoryTotal = cardRoundsCount.coerceAtLeast(1)
+        val cardHistoryDragonPct =
+            ((cardHistorySummary.outcomeCounts[Outcome.DRAGON] ?: 0).toFloat() / cardHistoryTotal) * 100f
+        val cardHistoryTigerPct =
+            ((cardHistorySummary.outcomeCounts[Outcome.TIGER] ?: 0).toFloat() / cardHistoryTotal) * 100f
+        val cardHistoryTiePct =
+            ((cardHistorySummary.outcomeCounts[Outcome.TIE] ?: 0).toFloat() / cardHistoryTotal) * 100f
         val curStats = currentState.stats
         val newD = curStats.dragonCount + (if (outcome == Outcome.DRAGON) 1 else 0)
         val newT = curStats.tigerCount + (if (outcome == Outcome.TIGER) 1 else 0)
@@ -354,7 +362,10 @@ class ObservationForegroundService : LifecycleService() {
                 lastDragonCardLabel = dragonCard?.let(::formatCardLabel),
                 lastTigerCardLabel = tigerCard?.let(::formatCardLabel),
                 cardRoundsRecorded = cardRoundsCount,
-                cardRecognitionMessage = cardStatusMessage
+                cardRecognitionMessage = cardStatusMessage,
+                cardHistoryDragonPct = cardHistoryDragonPct,
+                cardHistoryTigerPct = cardHistoryTigerPct,
+                cardHistoryTiePct = cardHistoryTiePct
             )
         }
 
