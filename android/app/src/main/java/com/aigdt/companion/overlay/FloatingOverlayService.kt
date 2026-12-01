@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
  * - Close / Dismiss button
  * - Start / Pause / Resume / Stop Observation controls
  * - Dragon / Tiger / Tie counts & historical percentages
- * - Experimental, clearly labeled estimates (suppressed during Learning Mode)
+ * - Experimental estimates and a historical leader, including during Learning Mode
  * - Anti-duplicate entry safeguard
  */
 class FloatingOverlayService : Service() {
@@ -287,25 +287,46 @@ class FloatingOverlayService : Service() {
                         RecognitionStatus.MANUAL_ENTRY -> "MANUAL: ${state.lastDetectedOutcome?.name ?: "—"}"
                     }
 
-                    // 5. Smart Estimates (Strictly Suppressed During Learning Mode)
-                    if (state.learningMode.isEnabled) {
-                        estimateHeader.text = "LEARNING MODE ACTIVE"
-                        estimateText.text = "Directional suggestions suppressed (${state.learningMode.totalElapsedMinutes}m elapsed)"
-                        estimateText.setTextColor(0xFF94A3B8.toInt())
-                        estimateDisclaimer.text = "Analysis runs silently. Minimum learning duration: 30 minutes."
+                    // 5. Learning and observation stay active together. Show only the
+                    // strongest available historical/experimental candidate; never label
+                    // historical frequency as a calibrated win probability.
+                    val hasExperimentalEstimate =
+                        stats.experimentalDragonEstimate != null &&
+                        stats.experimentalTigerEstimate != null &&
+                        stats.experimentalTieEstimate != null
+                    val dEst = stats.experimentalDragonEstimate ?: stats.dragonPct
+                    val tEst = stats.experimentalTigerEstimate ?: stats.tigerPct
+                    val eEst = stats.experimentalTieEstimate ?: stats.tiePct
+                    val leader = listOf(
+                        Outcome.DRAGON to dEst,
+                        Outcome.TIGER to tEst,
+                        Outcome.TIE to eEst
+                    ).maxByOrNull { it.second }
+
+                    estimateHeader.text = if (state.learningMode.isEnabled) {
+                        "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
+                    } else if (hasExperimentalEstimate) {
+                        "EXPERIMENTAL LEADER (UNCERTAIN)"
                     } else {
-                        estimateHeader.text = "EXPERIMENTAL ESTIMATE (UNCERTAIN)"
-                        if (rounds < 5) {
-                            estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
-                            estimateText.setTextColor(0xFF94A3B8.toInt())
-                            estimateDisclaimer.text = "Sample size too small. Past sequences cannot guarantee future outcomes."
+                        "HISTORICAL LEADER (NOT A PREDICTION)"
+                    }
+
+                    if (rounds < 5 || leader == null) {
+                        estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
+                        estimateText.setTextColor(0xFF94A3B8.toInt())
+                        estimateDisclaimer.text = "Collect verified rounds. No reliable directional edge is established."
+                    } else {
+                        val label = when (leader.first) {
+                            Outcome.DRAGON -> "DRAGON"
+                            Outcome.TIGER -> "TIGER"
+                            Outcome.TIE -> "TIE"
+                        }
+                        estimateText.text = "$label · ${leader.second.toInt()}%"
+                        estimateText.setTextColor(0xFF38BDF8.toInt())
+                        estimateDisclaimer.text = if (hasExperimentalEstimate) {
+                            "Experimental estimate; not yet proven calibrated against verified outcomes."
                         } else {
-                            val dEst = stats.experimentalDragonEstimate ?: stats.dragonPct
-                            val tEst = stats.experimentalTigerEstimate ?: stats.tigerPct
-                            val eEst = stats.experimentalTieEstimate ?: stats.tiePct
-                            estimateText.text = "D: ${dEst.toInt()}% | T: ${tEst.toInt()}% | Tie: ${eEst.toInt()}%"
-                            estimateText.setTextColor(0xFF38BDF8.toInt())
-                            estimateDisclaimer.text = "Empirical signal only. Historical frequencies cannot guarantee future outcomes."
+                            "Historical outcome share only; not a prediction or calibrated probability."
                         }
                     }
 
