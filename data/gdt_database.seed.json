@@ -1,0 +1,653 @@
+{
+  "users": {
+    "usr-public-analyst-01": {
+      "id": "usr-public-analyst-01",
+      "email": "analyst@aigdt.lab",
+      "displayName": "Lead Statistical Analyst",
+      "role": "PUBLIC_ANALYST",
+      "createdAt": "2026-10-12T15:10:31.707Z",
+      "lastActiveAt": "2026-10-12T15:10:31.707Z",
+      "sessionToken": "tok-public-analyst-default"
+    },
+    "usr-owner-admin-01": {
+      "id": "usr-owner-admin-01",
+      "email": "@rickyshan9612618895",
+      "displayName": "Laboratory Owner / Administrator",
+      "role": "OWNER_ADMIN",
+      "createdAt": "2026-10-12T15:10:31.707Z",
+      "lastActiveAt": "2026-10-12T15:47:48.541Z"
+    }
+  },
+  "sessions": {
+    "GDT-SES-1001": {
+      "sessionId": "GDT-SES-1001",
+      "userId": "usr-public-analyst-01",
+      "name": "Calibration Shoe #01",
+      "createdAt": "2026-10-12T14:52:31.707Z",
+      "updatedAt": "2026-10-12T15:04:31.707Z",
+      "status": "ACTIVE",
+      "rounds": [
+        {
+          "id": "GDT-SES-1001-R1-1791817831713",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 1,
+          "result": "DRAGON",
+          "timestamp": "2026-10-12T14:53:16.707Z",
+          "observedCompositeSignal": "INSUFFICIENT DATA",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "INSUFFICIENT DATA",
+            "MOD_02_STATISTICAL": "INSUFFICIENT DATA",
+            "MOD_03_MATHEMATICAL": "INSUFFICIENT DATA",
+            "MOD_04_PATTERN": "INSUFFICIENT DATA",
+            "MOD_05_SEQUENCE": "INSUFFICIENT DATA",
+            "MOD_06_STREAK": "INSUFFICIENT DATA",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "INSUFFICIENT DATA",
+            "MOD_09_CONTRADICTION": "INSUFFICIENT DATA",
+            "MOD_10_LEARNING": "INSUFFICIENT DATA"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R2-1791817831714",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 2,
+          "result": "DRAGON",
+          "timestamp": "2026-10-12T14:54:01.707Z",
+          "observedCompositeSignal": "INSUFFICIENT DATA",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "INSUFFICIENT DATA",
+            "MOD_02_STATISTICAL": "INSUFFICIENT DATA",
+            "MOD_03_MATHEMATICAL": "INSUFFICIENT DATA",
+            "MOD_04_PATTERN": "INSUFFICIENT DATA",
+            "MOD_05_SEQUENCE": "INSUFFICIENT DATA",
+            "MOD_06_STREAK": "INSUFFICIENT DATA",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "INSUFFICIENT DATA",
+            "MOD_09_CONTRADICTION": "INSUFFICIENT DATA",
+            "MOD_10_LEARNING": "INSUFFICIENT DATA"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R3-1791817831715",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 3,
+          "result": "TIGER",
+          "timestamp": "2026-10-12T14:54:46.707Z",
+          "observedCompositeSignal": "INSUFFICIENT DATA",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "INSUFFICIENT DATA",
+            "MOD_02_STATISTICAL": "INSUFFICIENT DATA",
+            "MOD_03_MATHEMATICAL": "INSUFFICIENT DATA",
+            "MOD_04_PATTERN": "INSUFFICIENT DATA",
+            "MOD_05_SEQUENCE": "INSUFFICIENT DATA",
+            "MOD_06_STREAK": "INSUFFICIENT DATA",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "INSUFFICIENT DATA",
+            "MOD_09_CONTRADICTION": "INSUFFICIENT DATA",
+            "MOD_10_LEARNING": "INSUFFICIENT DATA"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R4-1791817831717",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 4,
+          "result": "DRAGON",
+          "timestamp": "2026-10-12T14:55:31.707Z",
+          "observedCompositeSignal": "INSUFFICIENT DATA",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "INSUFFICIENT DATA",
+            "MOD_02_STATISTICAL": "INSUFFICIENT DATA",
+            "MOD_03_MATHEMATICAL": "INSUFFICIENT DATA",
+            "MOD_04_PATTERN": "INSUFFICIENT DATA",
+            "MOD_05_SEQUENCE": "INSUFFICIENT DATA",
+            "MOD_06_STREAK": "INSUFFICIENT DATA",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "INSUFFICIENT DATA",
+            "MOD_09_CONTRADICTION": "INSUFFICIENT DATA",
+            "MOD_10_LEARNING": "INSUFFICIENT DATA"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R5-1791817831717",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 5,
+          "result": "TIGER",
+          "timestamp": "2026-10-12T14:56:16.707Z",
+          "observedCompositeSignal": "INSUFFICIENT DATA",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "INSUFFICIENT DATA",
+            "MOD_02_STATISTICAL": "INSUFFICIENT DATA",
+            "MOD_03_MATHEMATICAL": "INSUFFICIENT DATA",
+            "MOD_04_PATTERN": "INSUFFICIENT DATA",
+            "MOD_05_SEQUENCE": "INSUFFICIENT DATA",
+            "MOD_06_STREAK": "INSUFFICIENT DATA",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "INSUFFICIENT DATA",
+            "MOD_09_CONTRADICTION": "INSUFFICIENT DATA",
+            "MOD_10_LEARNING": "INSUFFICIENT DATA"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R6-1791817831718",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 6,
+          "result": "TIGER",
+          "timestamp": "2026-10-12T14:57:01.707Z",
+          "observedCompositeSignal": "DRAGON LEAN",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "DRAGON LEAN",
+            "MOD_02_STATISTICAL": "INSUFFICIENT DATA",
+            "MOD_03_MATHEMATICAL": "NEUTRAL / BALANCED",
+            "MOD_04_PATTERN": "INSUFFICIENT DATA",
+            "MOD_05_SEQUENCE": "INSUFFICIENT DATA",
+            "MOD_06_STREAK": "INSUFFICIENT DATA",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "DRAGON LEAN",
+            "MOD_09_CONTRADICTION": "INSUFFICIENT DATA",
+            "MOD_10_LEARNING": "INSUFFICIENT DATA"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R7-1791817831720",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 7,
+          "result": "TIGER",
+          "timestamp": "2026-10-12T14:57:46.707Z",
+          "observedCompositeSignal": "NEUTRAL / BALANCED",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "NEUTRAL / BALANCED",
+            "MOD_02_STATISTICAL": "INSUFFICIENT DATA",
+            "MOD_03_MATHEMATICAL": "TIGER LEAN",
+            "MOD_04_PATTERN": "DRAGON LEAN",
+            "MOD_05_SEQUENCE": "INSUFFICIENT DATA",
+            "MOD_06_STREAK": "DRAGON LEAN",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "NEUTRAL / BALANCED",
+            "MOD_09_CONTRADICTION": "INSUFFICIENT DATA",
+            "MOD_10_LEARNING": "NEUTRAL / BALANCED"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R8-1791817831721",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 8,
+          "result": "TIE",
+          "timestamp": "2026-10-12T14:58:31.707Z",
+          "observedCompositeSignal": "TIGER LEAN",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "TIGER LEAN",
+            "MOD_02_STATISTICAL": "INSUFFICIENT DATA",
+            "MOD_03_MATHEMATICAL": "TIGER LEAN",
+            "MOD_04_PATTERN": "NEUTRAL / BALANCED",
+            "MOD_05_SEQUENCE": "INSUFFICIENT DATA",
+            "MOD_06_STREAK": "DRAGON LEAN",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "TIGER LEAN",
+            "MOD_09_CONTRADICTION": "INSUFFICIENT DATA",
+            "MOD_10_LEARNING": "TIGER LEAN"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R9-1791817831722",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 9,
+          "result": "DRAGON",
+          "timestamp": "2026-10-12T14:59:16.707Z",
+          "observedCompositeSignal": "TIGER LEAN",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "TIGER LEAN",
+            "MOD_02_STATISTICAL": "NEUTRAL / BALANCED",
+            "MOD_03_MATHEMATICAL": "TIGER LEAN",
+            "MOD_04_PATTERN": "NEUTRAL / BALANCED",
+            "MOD_05_SEQUENCE": "NEUTRAL / BALANCED",
+            "MOD_06_STREAK": "NEUTRAL / BALANCED",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "TIGER LEAN",
+            "MOD_09_CONTRADICTION": "TIGER LEAN",
+            "MOD_10_LEARNING": "TIGER LEAN"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R10-1791817831722",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 10,
+          "result": "DRAGON",
+          "timestamp": "2026-10-12T15:00:01.707Z",
+          "observedCompositeSignal": "TIGER LEAN",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "NEUTRAL / BALANCED",
+            "MOD_02_STATISTICAL": "NEUTRAL / BALANCED",
+            "MOD_03_MATHEMATICAL": "TIGER LEAN",
+            "MOD_04_PATTERN": "NEUTRAL / BALANCED",
+            "MOD_05_SEQUENCE": "TIGER LEAN",
+            "MOD_06_STREAK": "TIGER LEAN",
+            "MOD_07_ANOMALY": "INSUFFICIENT DATA",
+            "MOD_08_SIMULATION": "NEUTRAL / BALANCED",
+            "MOD_09_CONTRADICTION": "TIGER LEAN",
+            "MOD_10_LEARNING": "TIGER LEAN"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R11-1791817831723",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 11,
+          "result": "DRAGON",
+          "timestamp": "2026-10-12T15:00:46.707Z",
+          "observedCompositeSignal": "NEUTRAL / BALANCED",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "DRAGON LEAN",
+            "MOD_02_STATISTICAL": "NEUTRAL / BALANCED",
+            "MOD_03_MATHEMATICAL": "NEUTRAL / BALANCED",
+            "MOD_04_PATTERN": "NEUTRAL / BALANCED",
+            "MOD_05_SEQUENCE": "NEUTRAL / BALANCED",
+            "MOD_06_STREAK": "TIGER LEAN",
+            "MOD_07_ANOMALY": "NEUTRAL / BALANCED",
+            "MOD_08_SIMULATION": "DRAGON LEAN",
+            "MOD_09_CONTRADICTION": "NEUTRAL / BALANCED",
+            "MOD_10_LEARNING": "NEUTRAL / BALANCED"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R12-1791817831723",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 12,
+          "result": "TIGER",
+          "timestamp": "2026-10-12T15:01:31.707Z",
+          "observedCompositeSignal": "NEUTRAL / BALANCED",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "DRAGON LEAN",
+            "MOD_02_STATISTICAL": "NEUTRAL / BALANCED",
+            "MOD_03_MATHEMATICAL": "NEUTRAL / BALANCED",
+            "MOD_04_PATTERN": "NEUTRAL / BALANCED",
+            "MOD_05_SEQUENCE": "DRAGON LEAN",
+            "MOD_06_STREAK": "TIGER LEAN",
+            "MOD_07_ANOMALY": "NEUTRAL / BALANCED",
+            "MOD_08_SIMULATION": "DRAGON LEAN",
+            "MOD_09_CONTRADICTION": "NEUTRAL / BALANCED",
+            "MOD_10_LEARNING": "DRAGON LEAN"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R13-1791817831724",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 13,
+          "result": "DRAGON",
+          "timestamp": "2026-10-12T15:02:16.707Z",
+          "observedCompositeSignal": "NEUTRAL / BALANCED",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "DRAGON LEAN",
+            "MOD_02_STATISTICAL": "NEUTRAL / BALANCED",
+            "MOD_03_MATHEMATICAL": "TIGER LEAN",
+            "MOD_04_PATTERN": "NEUTRAL / BALANCED",
+            "MOD_05_SEQUENCE": "TIGER LEAN",
+            "MOD_06_STREAK": "DRAGON LEAN",
+            "MOD_07_ANOMALY": "NEUTRAL / BALANCED",
+            "MOD_08_SIMULATION": "DRAGON LEAN",
+            "MOD_09_CONTRADICTION": "NEUTRAL / BALANCED",
+            "MOD_10_LEARNING": "TIGER LEAN"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R14-1791817831725",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 14,
+          "result": "TIGER",
+          "timestamp": "2026-10-12T15:03:01.707Z",
+          "observedCompositeSignal": "DRAGON LEAN",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "DRAGON LEAN",
+            "MOD_02_STATISTICAL": "NEUTRAL / BALANCED",
+            "MOD_03_MATHEMATICAL": "NEUTRAL / BALANCED",
+            "MOD_04_PATTERN": "NEUTRAL / BALANCED",
+            "MOD_05_SEQUENCE": "NEUTRAL / BALANCED",
+            "MOD_06_STREAK": "DRAGON LEAN",
+            "MOD_07_ANOMALY": "NEUTRAL / BALANCED",
+            "MOD_08_SIMULATION": "DRAGON LEAN",
+            "MOD_09_CONTRADICTION": "DRAGON LEAN",
+            "MOD_10_LEARNING": "DRAGON LEAN"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R15-1791817831725",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 15,
+          "result": "DRAGON",
+          "timestamp": "2026-10-12T15:03:46.707Z",
+          "observedCompositeSignal": "DRAGON LEAN",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "DRAGON LEAN",
+            "MOD_02_STATISTICAL": "NEUTRAL / BALANCED",
+            "MOD_03_MATHEMATICAL": "TIGER LEAN",
+            "MOD_04_PATTERN": "DRAGON LEAN",
+            "MOD_05_SEQUENCE": "TIE ELEVATED",
+            "MOD_06_STREAK": "DRAGON LEAN",
+            "MOD_07_ANOMALY": "NEUTRAL / BALANCED",
+            "MOD_08_SIMULATION": "DRAGON LEAN",
+            "MOD_09_CONTRADICTION": "DRAGON LEAN",
+            "MOD_10_LEARNING": "DRAGON LEAN"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        },
+        {
+          "id": "GDT-SES-1001-R16-1791817831726",
+          "sessionId": "GDT-SES-1001",
+          "roundNumber": 16,
+          "result": "DRAGON",
+          "timestamp": "2026-10-12T15:04:31.707Z",
+          "observedCompositeSignal": "NEUTRAL / BALANCED",
+          "moduleSignalsAtEntry": {
+            "MOD_01_PROBABILITY": "DRAGON LEAN",
+            "MOD_02_STATISTICAL": "NEUTRAL / BALANCED",
+            "MOD_03_MATHEMATICAL": "NEUTRAL / BALANCED",
+            "MOD_04_PATTERN": "TIGER LEAN",
+            "MOD_05_SEQUENCE": "TIGER LEAN",
+            "MOD_06_STREAK": "TIGER LEAN",
+            "MOD_07_ANOMALY": "NEUTRAL / BALANCED",
+            "MOD_08_SIMULATION": "DRAGON LEAN",
+            "MOD_09_CONTRADICTION": "NEUTRAL / BALANCED",
+            "MOD_10_LEARNING": "TIGER LEAN"
+          },
+          "source": "MANUAL",
+          "recognitionStatus": "MANUAL_ENTRY"
+        }
+      ],
+      "analysisConfig": {
+        "significanceAlpha": 0.05,
+        "baselineModel": "STANDARD_8_DECK",
+        "minSampleThreshold": 5,
+        "rollingWindows": [
+          5,
+          10,
+          25,
+          50,
+          100
+        ],
+        "enableContradictionAudit": true,
+        "enableAdaptiveLearning": true,
+        "simulationHorizon": 5
+      },
+      "observationState": {
+        "lastObservedRound": 16,
+        "activeRegime": "BALANCED_DISPERSION",
+        "analystNotes": "",
+        "flaggedAnomaliesCount": 0
+      },
+      "learningState": {
+        "totalEvaluatedRounds": 11,
+        "modulePerformance": {
+          "MOD_01_PROBABILITY": {
+            "moduleId": "MOD_01_PROBABILITY",
+            "moduleName": "Probability Analysis",
+            "evaluatedRounds": 9,
+            "alignedCount": 4,
+            "contraryCount": 5,
+            "alignmentRatePct": 44.4,
+            "brierScore": 0.3403
+          },
+          "MOD_02_STATISTICAL": {
+            "moduleId": "MOD_02_STATISTICAL",
+            "moduleName": "Statistical Analysis",
+            "evaluatedRounds": 0,
+            "alignedCount": 0,
+            "contraryCount": 0,
+            "alignmentRatePct": null,
+            "brierScore": null
+          },
+          "MOD_03_MATHEMATICAL": {
+            "moduleId": "MOD_03_MATHEMATICAL",
+            "moduleName": "Mathematical Analysis",
+            "evaluatedRounds": 6,
+            "alignedCount": 1,
+            "contraryCount": 5,
+            "alignmentRatePct": 16.7,
+            "brierScore": 0.4792
+          },
+          "MOD_04_PATTERN": {
+            "moduleId": "MOD_04_PATTERN",
+            "moduleName": "Pattern Analysis",
+            "evaluatedRounds": 3,
+            "alignedCount": 1,
+            "contraryCount": 2,
+            "alignmentRatePct": 33.3,
+            "brierScore": 0.3958
+          },
+          "MOD_05_SEQUENCE": {
+            "moduleId": "MOD_05_SEQUENCE",
+            "moduleName": "Sequence Analysis",
+            "evaluatedRounds": 5,
+            "alignedCount": 0,
+            "contraryCount": 5,
+            "alignmentRatePct": 0,
+            "brierScore": 0.5625
+          },
+          "MOD_06_STREAK": {
+            "moduleId": "MOD_06_STREAK",
+            "moduleName": "Frequency/Streak Analysis",
+            "evaluatedRounds": 9,
+            "alignedCount": 3,
+            "contraryCount": 6,
+            "alignmentRatePct": 33.3,
+            "brierScore": 0.3958
+          },
+          "MOD_07_ANOMALY": {
+            "moduleId": "MOD_07_ANOMALY",
+            "moduleName": "Randomness/Anomaly Analysis",
+            "evaluatedRounds": 0,
+            "alignedCount": 0,
+            "contraryCount": 0,
+            "alignmentRatePct": null,
+            "brierScore": null
+          },
+          "MOD_08_SIMULATION": {
+            "moduleId": "MOD_08_SIMULATION",
+            "moduleName": "Simulation/Scenario Analysis",
+            "evaluatedRounds": 9,
+            "alignedCount": 4,
+            "contraryCount": 5,
+            "alignmentRatePct": 44.4,
+            "brierScore": 0.3403
+          },
+          "MOD_09_CONTRADICTION": {
+            "moduleId": "MOD_09_CONTRADICTION",
+            "moduleName": "Contradiction Checking",
+            "evaluatedRounds": 4,
+            "alignedCount": 1,
+            "contraryCount": 3,
+            "alignmentRatePct": 25,
+            "brierScore": 0.4375
+          },
+          "MOD_10_LEARNING": {
+            "moduleId": "MOD_10_LEARNING",
+            "moduleName": "Performance/Learning Analysis",
+            "evaluatedRounds": 8,
+            "alignedCount": 1,
+            "contraryCount": 7,
+            "alignmentRatePct": 12.5,
+            "brierScore": 0.5
+          }
+        },
+        "evaluationLog": [
+          {
+            "roundNumber": 6,
+            "timestamp": "2026-10-12T14:57:01.707Z",
+            "priorSignal": "DRAGON LEAN",
+            "actualOutcome": "TIGER",
+            "wasAligned": false
+          },
+          {
+            "roundNumber": 7,
+            "timestamp": "2026-10-12T14:57:46.707Z",
+            "priorSignal": "NEUTRAL / BALANCED",
+            "actualOutcome": "TIGER",
+            "wasAligned": null
+          },
+          {
+            "roundNumber": 8,
+            "timestamp": "2026-10-12T14:58:31.707Z",
+            "priorSignal": "TIGER LEAN",
+            "actualOutcome": "TIE",
+            "wasAligned": false
+          },
+          {
+            "roundNumber": 9,
+            "timestamp": "2026-10-12T14:59:16.707Z",
+            "priorSignal": "TIGER LEAN",
+            "actualOutcome": "DRAGON",
+            "wasAligned": false
+          },
+          {
+            "roundNumber": 10,
+            "timestamp": "2026-10-12T15:00:01.707Z",
+            "priorSignal": "TIGER LEAN",
+            "actualOutcome": "DRAGON",
+            "wasAligned": false
+          },
+          {
+            "roundNumber": 11,
+            "timestamp": "2026-10-12T15:00:46.707Z",
+            "priorSignal": "NEUTRAL / BALANCED",
+            "actualOutcome": "DRAGON",
+            "wasAligned": null
+          },
+          {
+            "roundNumber": 12,
+            "timestamp": "2026-10-12T15:01:31.707Z",
+            "priorSignal": "NEUTRAL / BALANCED",
+            "actualOutcome": "TIGER",
+            "wasAligned": null
+          },
+          {
+            "roundNumber": 13,
+            "timestamp": "2026-10-12T15:02:16.707Z",
+            "priorSignal": "NEUTRAL / BALANCED",
+            "actualOutcome": "DRAGON",
+            "wasAligned": null
+          },
+          {
+            "roundNumber": 14,
+            "timestamp": "2026-10-12T15:03:01.707Z",
+            "priorSignal": "DRAGON LEAN",
+            "actualOutcome": "TIGER",
+            "wasAligned": false
+          },
+          {
+            "roundNumber": 15,
+            "timestamp": "2026-10-12T15:03:46.707Z",
+            "priorSignal": "DRAGON LEAN",
+            "actualOutcome": "DRAGON",
+            "wasAligned": true
+          },
+          {
+            "roundNumber": 16,
+            "timestamp": "2026-10-12T15:04:31.707Z",
+            "priorSignal": "NEUTRAL / BALANCED",
+            "actualOutcome": "DRAGON",
+            "wasAligned": null
+          }
+        ]
+      }
+    }
+  },
+  "globalBaselineConfig": {
+    "significanceAlpha": 0.05,
+    "baselineModel": "STANDARD_8_DECK",
+    "minSampleThreshold": 5,
+    "rollingWindows": [
+      5,
+      10,
+      25,
+      50,
+      100
+    ],
+    "enableContradictionAudit": true,
+    "enableAdaptiveLearning": true,
+    "simulationHorizon": 5
+  },
+  "auditLogs": [
+    {
+      "id": "log-1791820068552-g1z2",
+      "timestamp": "2026-10-12T15:47:48.552Z",
+      "userId": "usr-public-analyst-01",
+      "userEmail": "analyst@aigdt.lab",
+      "action": "BACKUP_DOWNLOADED",
+      "details": "Backup archive ai-gdt-backup-20261012_152241.tar.gz (139387 bytes) downloaded safely via single-use ticket."
+    },
+    {
+      "id": "log-1791820068541-7c05",
+      "timestamp": "2026-10-12T15:47:48.541Z",
+      "userId": "usr-owner-admin-01",
+      "userEmail": "@rickyshan9612618895",
+      "action": "DOWNLOAD_TICKET_CREATED",
+      "details": "Generated single-use 60-second backup download ticket."
+    },
+    {
+      "id": "log-1791820061959-0yd2",
+      "timestamp": "2026-10-12T15:47:41.959Z",
+      "userId": "usr-owner-admin-01",
+      "userEmail": "@rickyshan9612618895",
+      "action": "BACKUP_DOWNLOADED",
+      "details": "Backup archive ai-gdt-backup-20261012_152241.tar.gz (139387 bytes) downloaded safely via authenticated session."
+    },
+    {
+      "id": "log-1791820053051-orhi",
+      "timestamp": "2026-10-12T15:47:33.051Z",
+      "userId": "usr-owner-admin-01",
+      "userEmail": "@rickyshan9612618895",
+      "action": "ADMIN_KEY_ROTATED",
+      "details": "Administrator key rotated. Old key disabled permanently."
+    },
+    {
+      "id": "log-1791819352988-gi9t",
+      "timestamp": "2026-10-12T15:35:52.988Z",
+      "userId": "usr-public-analyst-01",
+      "userEmail": "analyst@aigdt.lab",
+      "action": "BACKUP_DOWNLOADED",
+      "details": "Backup archive ai-gdt-backup-20261012_152241.tar.gz (139387 bytes) downloaded."
+    },
+    {
+      "id": "log-1791819342401-rato",
+      "timestamp": "2026-10-12T15:35:42.401Z",
+      "userId": "usr-public-analyst-01",
+      "userEmail": "analyst@aigdt.lab",
+      "action": "BACKUP_DOWNLOADED",
+      "details": "Backup archive ai-gdt-backup-20261012_152241.tar.gz (139387 bytes) downloaded."
+    },
+    {
+      "id": "log-1791817831727",
+      "timestamp": "2026-10-12T15:10:31.707Z",
+      "userId": "system",
+      "userEmail": "system@aigdt.lab",
+      "action": "ENGINE_INITIALIZED",
+      "details": "AI GDT Statistical & Mathematical Engine initialized with persistent database."
+    }
+  ]
+}
