@@ -22,6 +22,8 @@ This checklist is the release gate for the web application and Android companion
 - [x] Protected all workspace API routes with bearer-session authentication and enforced per-user session ownership on read, write, import, undo, clear, and delete operations.
 - [x] Replaced short predictable session IDs with cryptographically random identifiers and scoped delete responses to the authenticated user's sessions.
 - [x] Bound one-time backup download tickets to the authenticated owner session.
+- [x] Replaced the hardcoded missing backup-file path with a generated gzip database snapshot that excludes session tokens and password hashes; download tickets are owner-bound.
+- [x] Removed the runtime database file from source control and added ignore rules for database, admin-key, backup, and signing material.
 - [x] Added Android companion bearer-session creation and private per-installation workspace storage; debug HTTP is allowed only in debug builds, while release cleartext traffic and Android app backup are disabled.
 - [x] Server now honors the hosting platform's `PORT` environment variable.
 - [ ] Implement secure pairing so the web dashboard and Android companion can share one authenticated user/session without copying bearer tokens between devices.
@@ -40,7 +42,7 @@ This checklist is the release gate for the web application and Android companion
 ### P1 — Production deployment and release
 
 - [ ] Configure a production HTTPS API origin; the Android emulator default `10.0.2.2:3000` is development-only.
-- [ ] Configure production database backups, restore testing, retention, and access controls.
+- [ ] Replace the local JSON runtime database with a durable shared production database (the current file store is development/single-instance only); test migrations, backups, restore, retention, and access controls.
 - [ ] Complete privacy policy, terms, consent, and data-safety disclosures for screen capture and stored session data.
 - [ ] Configure app signing using a founder-controlled keystore and secure CI secrets. Never commit signing keys or passwords.
 - [ ] Set final application ID, version code/name, launcher assets, and release build configuration.
