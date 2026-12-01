@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -102,10 +103,11 @@ try {
   assert.equal(legacyOwnerAccess.status, 401);
 
   const migratedDatabase = JSON.parse(fs.readFileSync(path.join(testDataDir, 'gdt_database.json'), 'utf8'));
-  assert.equal(migratedDatabase.authVersion, 3);
+  assert.equal(migratedDatabase.authVersion, 4);
   assert.ok(Object.values(migratedDatabase.users).every((user) =>
-    user.sessionToken !== legacyAnalystToken &&
-    user.sessionToken !== legacyOwnerToken &&
+    !('sessionToken' in user) &&
+    typeof user.sessionTokenHash === 'string' &&
+    user.sessionTokenHash.length === 64 &&
     Number.isFinite(user.sessionTokenIssuedAt)
   ));
 
@@ -115,6 +117,20 @@ try {
   const firstGuest = await firstGuestResponse.json();
   assert.ok(firstGuest.token);
   assert.ok(firstGuest.user.id);
+
+  const guestRecord = JSON.parse(fs.readFileSync(path.join(testDataDir, 'gdt_database.json'), 'utf8'))
+    .users[firstGuest.user.id];
+  assert.equal(guestRecord.sessionToken, undefined);
+  assert.equal(
+    guestRecord.sessionTokenHash,
+    crypto.createHash('sha256').update(firstGuest.token, 'utf8').digest('hex')
+  );
+
+  const authenticatedMeResponse = await jsonRequest('/api/auth/me', { token: firstGuest.token });
+  assert.equal(authenticatedMeResponse.status, 200);
+  const authenticatedMe = await authenticatedMeResponse.json();
+  assert.equal(authenticatedMe.token, undefined);
+  assert.equal(authenticatedMe.user.id, firstGuest.user.id);
 
   const createResponse = await jsonRequest('/api/sessions', {
     token: firstGuest.token,
@@ -199,7 +215,8 @@ try {
   const backupText = gunzipSync(compressed).toString('utf8');
   const backup = JSON.parse(backupText);
   assert.ok(Object.values(backup.database.users).every((user) =>
-    !('sessionToken' in user) && !('sessionTokenIssuedAt' in user) && !('passwordHash' in user)
+    !('sessionToken' in user) && !('sessionTokenHash' in user) &&
+    !('sessionTokenIssuedAt' in user) && !('passwordHash' in user)
   ));
   assert.equal(backupText.includes(ciAdminKey), false);
 
