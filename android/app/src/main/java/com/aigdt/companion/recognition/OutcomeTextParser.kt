@@ -11,6 +11,8 @@ import java.util.Locale
  * Short fragments such as "HU" and "HE", and broad substrings such as
  * "LONG", are intentionally rejected because they create false positives
  * in ordinary screen text. Ambiguous captures must be confirmed manually.
+ * Returned confidence values are parser match-strength heuristics only; they
+ * are not calibrated OCR probabilities and never predict future outcomes.
  */
 object OutcomeTextParser {
     private val dragonPattern = Regex("\\bDRAGON\\b")
