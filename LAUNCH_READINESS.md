@@ -27,6 +27,7 @@ This checklist is the release gate for the web application and Android companion
 - [x] Added Android companion bearer-session creation and private per-installation workspace storage; debug HTTP is allowed only in debug builds, while release cleartext traffic and Android app backup are disabled.
 - [x] Server now honors the hosting platform's `PORT` environment variable.
 - [x] Android Gradle release tasks now refuse to build without all four founder-controlled signing environment variables; no signing key or password is stored in the repository.
+- [x] Raised Android `compileSdk` and `targetSdk` to API 36 and upgraded AGP/Gradle to supported versions for Android 16. Google Play requires API 36 for new app submissions from 31 August 2026 ([official policy](https://support.google.com/googleplay/android-developer/answer/11926878)).
 - [ ] Implement secure pairing so the web dashboard and Android companion can share one authenticated user/session without copying bearer tokens between devices.
 - [x] Removed fixed seeded session tokens, added a one-time auth-version migration that rotates committed seed tokens, and now generate cryptographically random session tokens.
 - [x] First-time owner-key setup now requires the authorized owner email plus `AI_GDT_ADMIN_SETUP_TOKEN` from deployment secrets.
