@@ -26,6 +26,9 @@ dotenv.config();
 const PORT = 3000;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'gdt_database.json');
+const BACKUP_FILE = process.env.AI_GDT_BACKUP_FILE?.trim()
+  ? path.resolve(process.env.AI_GDT_BACKUP_FILE.trim())
+  : path.join(DATA_DIR, 'backups', 'ai-gdt-backup.tar.gz');
 
 const OWNER_EMAIL = (process.env.AI_GDT_OWNER_EMAIL || 'mrianchi@gmail.com').trim().toLowerCase();
 const OWNER_EMAILS = new Set<string>([OWNER_EMAIL, 'mrianchi@gmail.com'].filter(Boolean));
@@ -1189,6 +1192,25 @@ async function startServer() {
     });
   });
 
+  app.get('/api/admin/backup/status', requireOwnerAdmin, (_req, res) => {
+    if (!fs.existsSync(BACKUP_FILE)) {
+      res.json({
+        available: false,
+        fileName: path.basename(BACKUP_FILE),
+        sizeBytes: null,
+        lastModifiedAt: null,
+      });
+      return;
+    }
+    const stat = fs.statSync(BACKUP_FILE);
+    res.json({
+      available: stat.isFile(),
+      fileName: path.basename(BACKUP_FILE),
+      sizeBytes: stat.isFile() ? stat.size : null,
+      lastModifiedAt: stat.isFile() ? stat.mtime.toISOString() : null,
+    });
+  });
+
   // Secure read-only download endpoint for verified project backup archive
   // Authenticated strictly via Authorization Bearer header or single-use ephemeral ticket
   // NEVER exposes or accepts permanent credentials in the URL
@@ -1207,7 +1229,7 @@ async function startServer() {
       return;
     }
 
-    const backupFile = '/backups/ai-gdt-backup-20261012_152241.tar.gz';
+    const backupFile = BACKUP_FILE;
     if (!fs.existsSync(backupFile)) {
       res.status(404).json({
         error: 'BACKUP_NOT_FOUND',
@@ -1220,14 +1242,14 @@ async function startServer() {
     recordAudit(
       user,
       'BACKUP_DOWNLOADED',
-      `Backup archive ai-gdt-backup-20261012_152241.tar.gz (${stat.size} bytes) downloaded safely via ${isOwner ? 'authenticated session' : 'single-use ticket'}.`
+      `Backup archive ${path.basename(backupFile)} (${stat.size} bytes) downloaded safely via ${isOwner ? 'authenticated session' : 'single-use ticket'}.`
     );
     saveDatabase(db);
 
     res.setHeader('Content-Type', 'application/gzip');
     res.setHeader(
       'Content-Disposition',
-      'attachment; filename="ai-gdt-backup-20261012_152241.tar.gz"'
+      `attachment; filename="${path.basename(backupFile)}"`
     );
     res.setHeader('Content-Length', stat.size);
     res.setHeader('Cache-Control', 'no-store, private');
