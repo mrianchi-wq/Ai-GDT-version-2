@@ -122,8 +122,11 @@ class ObservationForegroundService : LifecycleService() {
         }, null)
 
         val metrics = resources.displayMetrics
-        val width = 720
-        val height = 1280
+        // Preserve the device's aspect ratio while bounding OCR memory use.
+        val maxDimension = maxOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1)
+        val scale = minOf(1f, 1280f / maxDimension.toFloat())
+        val width = (metrics.widthPixels * scale).toInt().coerceAtLeast(1)
+        val height = (metrics.heightPixels * scale).toInt().coerceAtLeast(1)
         val density = metrics.densityDpi
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
@@ -175,21 +178,23 @@ class ObservationForegroundService : LifecycleService() {
                             image.height,
                             Bitmap.Config.ARGB_8888
                         )
-                        bitmap.copyPixelsFromBuffer(buffer)
+                        try {
+                            bitmap.copyPixelsFromBuffer(buffer)
 
-                        // Analyze frame with ML Kit OCR
-                        val observationResult = recognitionEngine.analyzeFrame(bitmap)
-                        bitmap.recycle()
-
-                        if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
-                            handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
-                        } else {
-                            updateState {
-                                it.copy(
-                                    lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
-                                    lastDetectionTimestampMs = System.currentTimeMillis()
-                                )
+                            // Analyze frame with ML Kit OCR
+                            val observationResult = recognitionEngine.analyzeFrame(bitmap)
+                            if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
+                                handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
+                            } else {
+                                updateState {
+                                    it.copy(
+                                        lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
+                                        lastDetectionTimestampMs = System.currentTimeMillis()
+                                    )
+                                }
                             }
+                        } finally {
+                            bitmap.recycle()
                         }
                     } catch (e: Exception) {
                         // Safe skip on frame drops
