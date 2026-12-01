@@ -381,6 +381,28 @@ class FloatingOverlayService : Service() {
                             estimateDisclaimer.text =
                                 "Historical frequency only — not a prediction or a reliable edge in random rounds."
                         }
+
+                        // Verified card-history signal: show only the single leading
+                        // outcome, and only after a meaningful sample and clear margin.
+                        if (state.cardRoundsRecorded >= 20) {
+                            val cardEstimates = listOf(
+                                Outcome.DRAGON to state.cardHistoryDragonPct,
+                                Outcome.TIGER to state.cardHistoryTigerPct,
+                                Outcome.TIE to state.cardHistoryTiePct
+                            ).sortedByDescending { it.second }
+                            val cardLeader = cardEstimates[0]
+                            val cardMargin = cardLeader.second - cardEstimates[1].second
+                            if (cardMargin >= 8f) {
+                                estimateText.text =
+                                    "Card-history lean: ${cardLeader.first.name} (${cardLeader.second.toInt()}%)"
+                                estimateText.setTextColor(0xFF38BDF8.toInt())
+                                estimateDisclaimer.text =
+                                    "Based on ${state.cardRoundsRecorded} verified card rounds; historical frequency, not a forecast."
+                            }
+                        } else if (state.cardRoundsRecorded > 0) {
+                            estimateDisclaimer.text +=
+                                " Verified card sample: ${state.cardRoundsRecorded}/20."
+                        }
                     }
 
                     // 6. Minimized summary
