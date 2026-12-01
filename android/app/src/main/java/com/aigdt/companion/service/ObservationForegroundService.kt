@@ -391,8 +391,8 @@ class ObservationForegroundService : LifecycleService() {
             )
         }
 
-        // The backend runs the ten-module coordinator and returns the fresh
-        // three-way model allocation. The request is hard-limited to 7.5 seconds.
+        // The backend runs the ten-module coordinator and returns a fresh
+        // three-way model allocation. Wait for the response without a prediction deadline.
         lifecycleScope.launch {
             val analysisStartedAt = System.currentTimeMillis()
             val snapshot = apiClient.recordRoundWithAnalysis(
@@ -400,12 +400,11 @@ class ObservationForegroundService : LifecycleService() {
                 outcome = outcome,
                 source = RecordSource.OBSERVED,
                 recognitionStatus = RecognitionStatus.CONFIRMED,
-                confidence = confidence,
-                timeoutMs = 7500L
+                confidence = confidence
             )
             val durationMs = System.currentTimeMillis() - analysisStartedAt
             updateState { state ->
-                if (snapshot != null && durationMs < 8000L) {
+                if (snapshot != null) {
                     state.copy(
                         stats = state.stats.copy(
                             experimentalDragonEstimate = snapshot.dragonModelShare,
@@ -422,7 +421,7 @@ class ObservationForegroundService : LifecycleService() {
                     state.copy(
                         analysisStatus = AnalysisStatus.DELAYED,
                         lastAnalysisDurationMs = durationMs,
-                        analysisDisclaimer = "No fresh analysis result returned within the 7.99-second limit. No new candidate is displayed."
+                        analysisDisclaimer = "No fresh analysis result returned. No new candidate is displayed."
                     )
                 }
             }
