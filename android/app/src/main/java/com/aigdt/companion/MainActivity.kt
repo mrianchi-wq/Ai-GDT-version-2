@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                                 onToggleOverlay = { toggleOverlayWorkflow() },
                                 onManualRecord = { outcome ->
                                     coroutineScope.launch {
-                                        apiClient.recordRound(
+                                        val synced = apiClient.recordRound(
                                             sessionId = state.activeSessionId,
                                             outcome = outcome,
                                             source = RecordSource.MANUAL,
@@ -197,6 +197,7 @@ class MainActivity : ComponentActivity() {
                                             it.copy(
                                                 lastDetectedOutcome = outcome,
                                                 lastDetectionStatus = RecognitionStatus.MANUAL_ENTRY,
+                                                isConnectedToEngine = synced,
                                                 totalRoundsObserved = newRounds,
                                                 stats = curStats.copy(
                                                     totalRounds = newRounds,
@@ -245,13 +246,16 @@ class MainActivity : ComponentActivity() {
                             "TEST_MODE" -> TestModeScreen(
                                 onSimulate = { outcome ->
                                     coroutineScope.launch {
-                                        apiClient.recordRound(
+                                        val synced = apiClient.recordRound(
                                             sessionId = state.activeSessionId,
                                             outcome = outcome,
                                             source = RecordSource.OBSERVED,
                                             recognitionStatus = RecognitionStatus.CONFIRMED,
                                             confidence = 0.95f
                                         )
+                                        ObservationForegroundService.updateState {
+                                            it.copy(isConnectedToEngine = synced)
+                                        }
                                     }
                                 }
                             )
@@ -285,7 +289,17 @@ class MainActivity : ComponentActivity() {
                                             it.copy(backendUrl = normalizedUrl, activeSessionId = ses.trim())
                                         }
                                         apiClient.updateBaseUrl(normalizedUrl)
-                                        Toast.makeText(this@MainActivity, "Settings saved securely on this device", Toast.LENGTH_SHORT).show()
+                                        lifecycleScope.launch {
+                                            val connected = apiClient.pingHealth()
+                                            ObservationForegroundService.updateState {
+                                                it.copy(isConnectedToEngine = connected)
+                                            }
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                if (connected) "Backend connection verified" else "Settings saved; backend is not reachable",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
                                     }
                                 }
                             )
@@ -466,6 +480,14 @@ fun ObservationScreen(
                     text = "OBSERVATION ENGINE CONTROL",
                     color = Color(0xFFF59E0B),
                     fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+
+                Text(
+                    text = if (state.isConnectedToEngine) "BACKEND: CONNECTED" else "BACKEND: OFFLINE / NOT CONFIGURED",
+                    color = if (state.isConnectedToEngine) Color(0xFF10B981) else Color(0xFFF59E0B),
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace
                 )
