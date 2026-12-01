@@ -107,21 +107,35 @@ class AppUpdateManager(private val context: Context) {
         client.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "APK download failed (HTTP ${response.code})." }
             val body = response.body ?: error("The release server returned an empty APK.")
-            if (update.apkSizeBytes > 0L) {
-                check(body.contentLength() <= 0L || body.contentLength() == update.apkSizeBytes) {
-                    "Downloaded APK size does not match the release record."
+            val contentLength = body.contentLength()
+            check(update.apkSizeBytes in 1..MAX_APK_BYTES) { "The release APK size is invalid or exceeds the safety limit." }
+            check(contentLength in 1..MAX_APK_BYTES) { "The downloaded APK size is invalid or exceeds the safety limit." }
+            check(contentLength == update.apkSizeBytes) { "Downloaded APK size does not match the release record." }
+            val updateDirectory = File(context.cacheDir, "verified-updates").apply { mkdirs() }
+            val target = File(updateDirectory, "ai-gdt-update-${update.versionCode}.apk")
+            try {
+                body.byteStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
                 }
-            }
-            val target = File(context.cacheDir, "ai-gdt-update-${update.versionCode}.apk")
-            body.byteStream().use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
-            }
-            val actualDigest = sha256(target)
-            if (!actualDigest.equals(update.sha256, ignoreCase = true)) {
+                check(target.length() == update.apkSizeBytes) { "Downloaded APK is incomplete." }
+                val actualDigest = sha256(target)
+                check(actualDigest.equals(update.sha256, ignoreCase = true)) {
+                    "APK integrity verification failed. Installation was blocked."
+                }
+                val packageInfo = context.packageManager.getPackageArchiveInfo(target.absolutePath, 0)
+                    ?: error("The downloaded file is not a valid Android package.")
+                check(packageInfo.packageName == context.packageName) {
+                    "The update package identity does not match this AI GDT installation."
+                }
+                @Suppress("DEPRECATION")
+                check(packageInfo.versionCode.toLong() > installedVersionCode()) {
+                    "The downloaded APK is not a newer version."
+                }
+                target
+            } catch (error: Exception) {
                 target.delete()
-                error("APK integrity verification failed. Installation was blocked.")
+                throw error
             }
-            target
         }
     }
 
@@ -167,6 +181,7 @@ class AppUpdateManager(private val context: Context) {
         private const val RELEASES_URL =
             "https://api.github.com/repos/mrianchi-wq/Ai-GDT-version-2/releases?per_page=30"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+        private const val MAX_APK_BYTES = 150L * 1024L * 1024L
         private val VERSION_CODE_PATTERN = Regex("Android versionCode:\\s*(\\d+)")
         private val SHA256_PATTERN = Regex("^[a-f0-9]{64}$")
     }
