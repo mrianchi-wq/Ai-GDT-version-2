@@ -276,6 +276,10 @@ class FloatingOverlayService : Service() {
                     val dragonBar = view.findViewById<ProgressBar>(R.id.pb_overlay_dragon)
                     val tigerBar = view.findViewById<ProgressBar>(R.id.pb_overlay_tiger)
                     val recentPattern = view.findViewById<TextView>(R.id.tv_overlay_recent_pattern)
+                    val leaderIcon = view.findViewById<TextView>(R.id.tv_overlay_leader_icon)
+                    val leaderLabel = view.findViewById<TextView>(R.id.tv_overlay_leader_label)
+                    val leaderPct = view.findViewById<TextView>(R.id.tv_overlay_leader_pct)
+                    val cardPairText = view.findViewById<TextView>(R.id.tv_overlay_card_pair)
 
                     // Add one chip only when the observed round count advances.
                     if (state.totalRoundsObserved > lastRenderedRound) {
@@ -331,6 +335,30 @@ class FloatingOverlayService : Service() {
                     dragonBar.progress = stats.dragonPct.toInt().coerceIn(0, 100)
                     tigerBar.progress = stats.tigerPct.toInt().coerceIn(0, 100)
 
+                    // The compact overlay displays one strongest historical frequency only.
+                    val leaders = listOf(
+                        Triple(Outcome.DRAGON, stats.dragonPct, "🐉"),
+                        Triple(Outcome.TIGER, stats.tigerPct, "🐅"),
+                        Triple(Outcome.TIE, stats.tiePct, "⚖️")
+                    ).sortedByDescending { it.second }
+                    if (rounds > 0) {
+                        val leader = leaders.first()
+                        leaderIcon.text = leader.third
+                        leaderLabel.text = when (leader.first) {
+                            Outcome.DRAGON -> "DRAGON"
+                            Outcome.TIGER -> "TIGER"
+                            Outcome.TIE -> "TIE"
+                        }
+                        leaderPct.text = "${leader.second.toInt()}%"
+                    } else {
+                        leaderIcon.text = "🎴"
+                        leaderLabel.text = "WAITING FOR RESULTS"
+                        leaderPct.text = "—%"
+                    }
+                    val dragonCard = state.lastDragonCardLabel ?: "—"
+                    val tigerCard = state.lastTigerCardLabel ?: "—"
+                    cardPairText.text = "Cards  D: $dragonCard  ·  T: $tigerCard"
+
                     val streakOutcome = stats.currentStreakOutcome?.name?.take(1) ?: "—"
                     streakText.text = "Streak: $streakOutcome × ${stats.currentStreakCount}"
 
@@ -381,10 +409,37 @@ class FloatingOverlayService : Service() {
                             estimateDisclaimer.text =
                                 "Historical frequency only — not a prediction or a reliable edge in random rounds."
                         }
+
+                        // Verified card-history signal: show only the single leading
+                        // outcome, and only after a meaningful sample and clear margin.
+                        if (state.cardRoundsRecorded >= 20) {
+                            val cardEstimates = listOf(
+                                Outcome.DRAGON to state.cardHistoryDragonPct,
+                                Outcome.TIGER to state.cardHistoryTigerPct,
+                                Outcome.TIE to state.cardHistoryTiePct
+                            ).sortedByDescending { it.second }
+                            val cardLeader = cardEstimates[0]
+                            val cardMargin = cardLeader.second - cardEstimates[1].second
+                            if (cardMargin >= 8f) {
+                                estimateText.text =
+                                    "Card-history lean: ${cardLeader.first.name} (${cardLeader.second.toInt()}%)"
+                                estimateText.setTextColor(0xFF38BDF8.toInt())
+                                estimateDisclaimer.text =
+                                    "Based on ${state.cardRoundsRecorded} verified card rounds; historical frequency, not a forecast."
+                            }
+                        } else if (state.cardRoundsRecorded > 0) {
+                            estimateDisclaimer.text = estimateDisclaimer.text.toString() +
+                                " Verified card sample: ${state.cardRoundsRecorded}/20."
+                        }
                     }
 
                     // 6. Minimized summary
-                    miniSummary.text = "AI GDT · R#$rounds · D:${stats.dragonCount} T:${stats.tigerCount}"
+                    val cardPair = if (state.lastDragonCardLabel != null && state.lastTigerCardLabel != null) {
+                        " · Cards D:${state.lastDragonCardLabel} / T:${state.lastTigerCardLabel}"
+                    } else {
+                        " · Cards waiting"
+                    }
+                    miniSummary.text = "AI GDT · R#$rounds · ${leaderLabel.text} ${leaderPct.text} · Cards:${state.cardRoundsRecorded}"
                 }
             }
         }
