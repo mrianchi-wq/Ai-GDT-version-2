@@ -941,8 +941,13 @@ async function startServer() {
 
     const now = new Date().toISOString();
     let session: SessionData;
+    let targetSession: SessionData | null = null;
+    if (mode !== 'NEW_SESSION' && targetSessionId && db.sessions[targetSessionId]) {
+      targetSession = getAuthorizedSession(req, res, targetSessionId);
+      if (!targetSession) return;
+    }
 
-    if (mode === 'NEW_SESSION' || !targetSessionId || !db.sessions[targetSessionId]) {
+    if (mode === 'NEW_SESSION' || !targetSessionId || !targetSession) {
       const randomNum = Math.floor(1000 + Math.random() * 9000);
       const newId = `GDT-IMP-${randomNum}`;
       session = {
@@ -961,7 +966,7 @@ async function startServer() {
         learningState: createInitialLearningState(),
       };
     } else {
-      session = { ...db.sessions[targetSessionId] };
+      session = { ...targetSession };
       if (mode === 'REPLACE') {
         session.rounds = [];
         session.learningState = createInitialLearningState();
