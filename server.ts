@@ -357,11 +357,15 @@ function loadDatabase(): DatabaseSchema {
 function saveDatabase(db: DatabaseSchema): void {
   try {
     if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
     }
+    // Database contains session bearer tokens and private user records.
+    // Restrict both the temporary write and final file to the server account.
     const tempFile = `${DB_FILE}.tmp`;
-    fs.writeFileSync(tempFile, JSON.stringify(db, null, 2), 'utf-8');
+    fs.writeFileSync(tempFile, JSON.stringify(db, null, 2), { encoding: 'utf-8', mode: 0o600 });
     fs.renameSync(tempFile, DB_FILE);
+    fs.chmodSync(DB_FILE, 0o600);
+    fs.chmodSync(DATA_DIR, 0o700);
   } catch (err) {
     console.error('Failed to persist database:', err);
   }
