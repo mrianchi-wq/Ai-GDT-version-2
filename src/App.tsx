@@ -35,6 +35,7 @@ import {
   updateSessionMetadata,
 } from './services/gdtApiService';
 import { DataQualityBar } from './components/DataQualityBar';
+import { RotatingBackground } from './components/RotatingBackground';
 import { ImportExportModal } from './components/ImportExportModal';
 import { DashboardView } from './components/DashboardView';
 import { LiveAnalysisView } from './components/LiveAnalysisView';
@@ -286,7 +287,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col pb-20 md:pb-10">
+    <div className="relative isolate min-h-screen bg-transparent text-slate-100 flex flex-col pb-20 md:pb-10">
+      <RotatingBackground />
       {/* Top Bar Contract: 3 Zones (Brand Wordmark — Primary Nav Links — Primary Action) */}
       <header className="sticky top-0 z-30 h-14 border-b border-slate-800/90 bg-[#070B14]/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between">
         <a
