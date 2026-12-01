@@ -28,7 +28,7 @@ Then run:
 
 ```bash
 cd android
-./build-release.sh
+bash build-release.sh
 ```
 
 Outputs:
