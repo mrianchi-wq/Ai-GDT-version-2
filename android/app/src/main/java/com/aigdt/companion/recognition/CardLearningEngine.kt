@@ -103,8 +103,18 @@ object CardTextParser {
         val tokens = Regex("[A-Z0-9]+").findAll(normalized).map { it.value }.toList()
         val ranks = tokens.mapNotNull(::parseRankToken).distinct()
         val suitSymbols = normalized.filter { it in "♠♥♦♣" }.toList().distinct()
-        val suits = (tokens.mapNotNull(::parseSuitToken) + suitSymbols.map { parseSuitToken(it.toString()) }.filterNotNull())
-            .distinct()
+        // Build suit candidates explicitly. This avoids applying Iterable
+        // collection operators to a CharSequence returned by String.filter.
+        val suitCandidates = mutableListOf<CardSuit>()
+        tokens.forEach { token ->
+            val parsedSuit = parseSuitToken(token)
+            if (parsedSuit != null) suitCandidates.add(parsedSuit)
+        }
+        suitSymbols.forEach { symbol ->
+            val parsedSuit = parseSuitToken(symbol.toString())
+            if (parsedSuit != null) suitCandidates.add(parsedSuit)
+        }
+        val suits = suitCandidates.distinct()
 
         if (ranks.size != 1 || suits.size != 1) return null
         return PlayingCard(ranks.single(), suits.single())
