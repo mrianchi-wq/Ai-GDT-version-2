@@ -400,7 +400,7 @@ class FloatingOverlayService : Service() {
                                     "Based on ${state.cardRoundsRecorded} verified card rounds; historical frequency, not a forecast."
                             }
                         } else if (state.cardRoundsRecorded > 0) {
-                            estimateDisclaimer.text +=
+                            estimateDisclaimer.text = estimateDisclaimer.text.toString() +
                                 " Verified card sample: ${state.cardRoundsRecorded}/20."
                         }
                     }
