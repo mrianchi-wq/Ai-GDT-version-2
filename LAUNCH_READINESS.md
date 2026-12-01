@@ -55,9 +55,11 @@ This checklist is the release gate for the web application and Android companion
 
 ## P0 — Distribution and legal policy review
 
-- [ ] **Google Play distribution is blocked for the current product scope pending a formal policy determination.** Play policy expressly prohibits gambling or real-money-game support/companion functionality, including assistance with wagering, payouts, odds/performance tracking, or participation-fund management. Remove/reshape any prohibited functionality or obtain a documented policy-compliant scope determination before submission (https://support.google.com/googleplay/android-developer/answer/18265346).
+- [x] **Initial distribution channel selected: direct APK.** Google Play is not the initial distribution channel. Do not represent direct distribution as exempt from applicable law or platform/game-provider terms.
 - [ ] Obtain Indian gaming-law advice before any India distribution. The Promotion and Regulation of Online Gaming Act, 2025 and the 2026 Rules came into force on 1 May 2026; the Act prohibits online money games and their facilitation, promotion, and related advertising/transactions. Determine whether the app's Dragon/Tiger observation, analysis, overlay, and suggestions would amount to prohibited facilitation in the actual deployment context; if so, do not launch that functionality in India (official Act: https://www.indiacode.nic.in/indiacode/handle/123456789/22148; Rules commencement: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2254606).
-- [ ] Decide and document the intended launch channel (Google Play, private/internal distribution, or direct APK) and its corresponding compliance requirements.
+- [x] Direct APK distribution selected and documented in `ANDROID_RELEASE_AND_UPDATE_PLAN.md`.
+- [ ] Publish only through an owner-controlled HTTPS release channel with signed APKs, verified checksums, release notes, and an in-app update path.
+- [ ] Complete privacy, consumer-protection, and Indian gaming-law review for the exact Dragon vs Tiger features and deployment context before public distribution.
 
 ## Product integrity
 
