@@ -209,28 +209,6 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
         <div className="flex flex-wrap items-center gap-2 pt-4">
           <button
             type="button"
-            onClick={() => setActiveSubTab('CONSOLE')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
-              activeSubTab === 'CONSOLE'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
-            }`}
-          >
-            Observation Controls
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('LEARNING')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
-              activeSubTab === 'LEARNING'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
-            }`}
-          >
-            Learning Mode
-          </button>
-          <button
-            type="button"
             onClick={() => setActiveSubTab('PERMISSIONS')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
               activeSubTab === 'PERMISSIONS'
@@ -239,17 +217,6 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
             }`}
           >
             Permissions &amp; Privacy Setup
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('OVERLAY_PREVIEW')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
-              activeSubTab === 'OVERLAY_PREVIEW'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
-            }`}
-          >
-            Floating Overlay Preview (~20%)
           </button>
           <button
             type="button"
@@ -272,6 +239,39 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
             }`}
           >
             Native Android Source Code
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('CONSOLE')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
+              activeSubTab === 'CONSOLE'
+                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
+            }`}
+          >
+            Observation Controls
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('LEARNING')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
+              activeSubTab === 'LEARNING'
+                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
+            }`}
+          >
+            Learning Mode
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('OVERLAY_PREVIEW')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
+              activeSubTab === 'OVERLAY_PREVIEW'
+                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
+            }`}
+          >
+            Floating Overlay Preview (~20%)
           </button>
         </div>
       </div>
