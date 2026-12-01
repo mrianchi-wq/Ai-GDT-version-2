@@ -208,23 +208,37 @@ class ObservationForegroundService : LifecycleService() {
                         try {
                             bitmap.copyPixelsFromBuffer(buffer)
 
-                            // Analyze frame with ML Kit OCR
-                            val observationResult = recognitionEngine.analyzeFrame(bitmap)
-                            if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
-                                handleDetectedOutcome(
-                                    observationResult.outcome,
-                                    observationResult.confidence,
-                                    observationResult.rawText.takeIf { it.startsWith("HISTORY:") },
-                                    bitmap
-                                )
-                            } else {
-                                updateState {
-                                    it.copy(
-                                        lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
-                                        lastDetectionRawText = observationResult.rawText,
-                                        lastDetectionTimestampMs = System.currentTimeMillis()
+                            // Remove row-padding pixels before applying normalized
+                            // game/card crop coordinates. The padded bitmap is only
+                            // a buffer-copy target, not the visible screen width.
+                            val frameBitmap = Bitmap.createBitmap(
+                                bitmap,
+                                0,
+                                0,
+                                image.width,
+                                image.height
+                            )
+                            try {
+                                // Analyze the actual visible frame with ML Kit OCR.
+                                val observationResult = recognitionEngine.analyzeFrame(frameBitmap)
+                                if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
+                                    handleDetectedOutcome(
+                                        observationResult.outcome,
+                                        observationResult.confidence,
+                                        observationResult.rawText.takeIf { it.startsWith("HISTORY:") },
+                                        frameBitmap
                                     )
+                                } else {
+                                    updateState {
+                                        it.copy(
+                                            lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
+                                            lastDetectionRawText = observationResult.rawText,
+                                            lastDetectionTimestampMs = System.currentTimeMillis()
+                                        )
+                                    }
                                 }
+                            } finally {
+                                frameBitmap.recycle()
                             }
                         } finally {
                             bitmap.recycle()
