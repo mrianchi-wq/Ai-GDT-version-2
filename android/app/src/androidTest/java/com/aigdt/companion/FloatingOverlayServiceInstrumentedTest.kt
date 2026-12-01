@@ -33,10 +33,18 @@ class FloatingOverlayServiceInstrumentedTest {
             )
             device.findObject(triggerSelector).click()
 
-            val overlayHeaderSelector = By.text("AI GDT COMPANION")
+            val overlayRootSelector = By.res(context.packageName, "ll_overlay_root")
             assertTrue(
                 "Tapping the AI GDT trigger did not display the floating panel.",
-                device.wait(Until.hasObject(overlayHeaderSelector), 8_000L)
+                device.wait(Until.hasObject(overlayRootSelector), 8_000L)
+            )
+            val overlayBounds = device.findObject(overlayRootSelector).visibleBounds
+            val screenArea = device.displayWidth.toLong() * device.displayHeight.toLong()
+            val overlayArea = overlayBounds.width().toLong() * overlayBounds.height().toLong()
+            val screenCoverage = overlayArea.toDouble() / screenArea.toDouble()
+            assertTrue(
+                "Floating panel should occupy approximately 20% of the screen; measured ${(screenCoverage * 100).toInt()}%.",
+                screenCoverage in 0.15..0.27
             )
 
             assertTrue(
@@ -51,7 +59,7 @@ class FloatingOverlayServiceInstrumentedTest {
 
             assertTrue(
                 "The 20% floating panel disappeared after switching to another app.",
-                device.wait(Until.hasObject(overlayHeaderSelector), 5_000L)
+                device.wait(Until.hasObject(overlayRootSelector), 5_000L)
             )
             assertTrue(
                 "Overlay service stopped when AI GDT moved to the background.",
