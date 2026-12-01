@@ -27,13 +27,12 @@ const PORT = 3000;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'gdt_database.json');
 
-const OWNER_EMAILS = new Set<string>(
-  [
-    (process.env.AI_GDT_OWNER_EMAIL || '').toLowerCase(),
-    'mrianchi@gmail.com',
-    '@rickyshan9612618895',
-  ].filter(Boolean)
-);
+const OWNER_EMAIL = (process.env.AI_GDT_OWNER_EMAIL || 'mrianchi@gmail.com').trim().toLowerCase();
+const OWNER_EMAILS = new Set<string>([OWNER_EMAIL, 'mrianchi@gmail.com'].filter(Boolean));
+const COMPROMISED_OWNER_SESSION_TOKENS = new Set([
+  'tok-owner-admin-verified',
+  'tok-owner-b60eb3bc4867032643b681de969061ae',
+]);
 
 function isAuthorizedOwnerEmail(email: string): boolean {
   if (!email) return false;
@@ -278,6 +277,19 @@ function loadDatabase(): DatabaseSchema {
       const raw = fs.readFileSync(DB_FILE, 'utf-8');
       const parsed = JSON.parse(raw) as DatabaseSchema;
       if (parsed && parsed.users && parsed.sessions) {
+        let migrated = false;
+        const owner = parsed.users['usr-owner-admin-01'];
+        if (owner) {
+          if (!owner.sessionToken || COMPROMISED_OWNER_SESSION_TOKENS.has(owner.sessionToken)) {
+            owner.sessionToken = 'tok-owner-' + crypto.randomBytes(32).toString('hex');
+            migrated = true;
+          }
+          if (owner.email !== OWNER_EMAIL) {
+            owner.email = OWNER_EMAIL;
+            migrated = true;
+          }
+        }
+        if (migrated) saveDatabase(parsed);
         return parsed;
       }
     }
@@ -309,7 +321,7 @@ function loadDatabase(): DatabaseSchema {
         role: 'OWNER_ADMIN',
         createdAt: now,
         lastActiveAt: now,
-        sessionToken: 'tok-owner-admin-verified',
+        sessionToken: 'tok-owner-' + crypto.randomBytes(32).toString('hex'),
       },
     },
     sessions: {
