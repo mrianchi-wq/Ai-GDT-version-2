@@ -69,7 +69,7 @@ class ObservationForegroundService : LifecycleService() {
     private var observationLoopJob: Job? = null
 
     private val recognitionEngine = ResultRecognitionEngine()
-    private val apiClient = AiGdtDataEngineClient()
+    private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
 
     override fun onCreate() {
         super.onCreate()
@@ -99,6 +99,13 @@ class ObservationForegroundService : LifecycleService() {
                 }
 
                 startForeground(NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"))
+
+                lifecycleScope.launch {
+                    val backendSessionId = apiClient.ensureSessionId()
+                    if (!backendSessionId.isNullOrBlank()) {
+                        updateState { it.copy(activeSessionId = backendSessionId) }
+                    }
+                }
 
                 if (resultCode != 0 && dataIntent != null) {
                     initMediaProjection(resultCode, dataIntent)
