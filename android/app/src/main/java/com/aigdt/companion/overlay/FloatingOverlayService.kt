@@ -197,12 +197,11 @@ class FloatingOverlayService : Service() {
                     outcome = outcome,
                     source = RecordSource.MANUAL,
                     recognitionStatus = RecognitionStatus.MANUAL_ENTRY,
-                    confidence = 1.0f,
-                    timeoutMs = 7500L
+                    confidence = 1.0f
                 )
                 val durationMs = System.currentTimeMillis() - startedAt
                 ObservationForegroundService.updateState { current ->
-                    if (snapshot != null && durationMs < 8000L) {
+                    if (snapshot != null) {
                         current.copy(
                             stats = current.stats.copy(
                                 experimentalDragonEstimate = snapshot.dragonModelShare,
@@ -219,7 +218,7 @@ class FloatingOverlayService : Service() {
                         current.copy(
                             analysisStatus = AnalysisStatus.DELAYED,
                             lastAnalysisDurationMs = durationMs,
-                            analysisDisclaimer = "No fresh analysis result returned within the 7.99-second limit. No new candidate is displayed."
+                            analysisDisclaimer = "No fresh analysis result returned. No new candidate is displayed."
                         )
                     }
                 }
