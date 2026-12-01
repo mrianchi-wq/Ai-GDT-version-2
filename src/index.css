@@ -79,10 +79,10 @@
 
 
 /* Let the cinematic Dragon/Tiger artwork remain visible through standard workspace panels. */
-[class~="bg-[#0B1120]"] {
+[class*="bg-[#0B1120]"] {
   background-color: rgba(11, 17, 32, 0.62) !important;
 }
 
-[class~="bg-[#070B14]"] {
+[class*="bg-[#070B14]"] {
   background-color: rgba(7, 11, 20, 0.52) !important;
 }
