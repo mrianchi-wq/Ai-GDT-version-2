@@ -699,13 +699,12 @@ async function startServer() {
     const user = resolveUserFromRequest(req);
     const { name } = req.body as { name?: string };
     const now = new Date().toISOString();
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const sessionId = `GDT-SES-${randomNum}`;
+    const sessionId = `GDT-SES-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
 
     const newSession: SessionData = {
       sessionId,
       userId: user.id,
-      name: name?.trim() || `Analytical Session #${randomNum}`,
+      name: name?.trim() || `Analytical Session ${sessionId.slice(-6)}`,
       createdAt: now,
       updatedAt: now,
       status: 'ACTIVE',
@@ -909,7 +908,10 @@ async function startServer() {
     }
 
     saveDatabase(db);
-    res.json({ deletedId: sessionId, sessions: Object.values(db.sessions) });
+    res.json({
+      deletedId: sessionId,
+      sessions: Object.values(db.sessions).filter((session) => user.role === 'OWNER_ADMIN' || session.userId === user.id),
+    });
   });
 
   app.post('/api/sessions/import', (req, res) => {
@@ -948,15 +950,14 @@ async function startServer() {
     }
 
     if (mode === 'NEW_SESSION' || !targetSessionId || !targetSession) {
-      const randomNum = Math.floor(1000 + Math.random() * 9000);
-      const newId = `GDT-IMP-${randomNum}`;
+      const newId = `GDT-IMP-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
       session = {
         sessionId: newId,
         userId: user.id,
         name:
           customSessionName?.trim() ||
           validation.sessionName ||
-          `Imported Dataset #${randomNum}`,
+          `Imported Dataset ${newId.slice(-6)}`,
         createdAt: now,
         updatedAt: now,
         status: 'ACTIVE',
