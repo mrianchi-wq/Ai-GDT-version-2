@@ -6,3 +6,15 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Runtime state and secrets
+data/gdt_database.json
+data/.admin_key
+data/*.tmp
+/backups/
+
+# Android signing material
+*.jks
+*.keystore
+*.p12
+*.pem

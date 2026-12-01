@@ -36,12 +36,13 @@ import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.overlay.FloatingOverlayService
 import com.aigdt.companion.service.ObservationForegroundService
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var projectionManager: MediaProjectionManager
-    private val apiClient = AiGdtDataEngineClient()
+    private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
 
     private val mediaProjectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -73,6 +74,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by ObservationForegroundService.observationState.collectAsState()
             val coroutineScope = rememberCoroutineScope()
+
+            LaunchedEffect(Unit) {
+                val backendSessionId = apiClient.ensureSessionId()
+                if (!backendSessionId.isNullOrBlank()) {
+                    ObservationForegroundService.updateState { it.copy(activeSessionId = backendSessionId) }
+                }
+            }
             var selectedTab by remember { mutableStateOf("OBSERVATION") }
 
             Surface(
@@ -163,6 +171,7 @@ class MainActivity : ComponentActivity() {
 
                                             it.copy(
                                                 lastDetectedOutcome = outcome,
+                                                lastAutoRecordedOutcome = outcome,
                                                 lastDetectionStatus = RecognitionStatus.MANUAL_ENTRY,
                                                 totalRoundsObserved = newRounds,
                                                 stats = curStats.copy(
@@ -189,13 +198,37 @@ class MainActivity : ComponentActivity() {
                             "LEARNING_MODE" -> LearningModeScreen(
                                 state = state,
                                 onToggleLearning = { enable ->
-                                    ObservationForegroundService.updateState {
-                                        it.copy(
-                                            learningMode = it.learningMode.copy(
-                                                isEnabled = enable,
-                                                startTimeMs = if (enable) System.currentTimeMillis() else it.learningMode.startTimeMs
+                                    if (enable) {
+                                        ObservationForegroundService.updateState {
+                                            it.copy(
+                                                learningMode = it.learningMode.copy(
+                                                    isEnabled = true,
+                                                    startTimeMs = System.currentTimeMillis(),
+                                                    accumulatedDurationMs = 0L,
+                                                    roundsCollectedDuringLearning = 0
+                                                )
                                             )
-                                        )
+                                        }
+                                    } else {
+                                        val learning = state.learningMode
+                                        val elapsed = (System.currentTimeMillis() - learning.startTimeMs).coerceAtLeast(0L)
+                                        if (learning.accumulatedDurationMs + elapsed >= learning.targetDurationMs) {
+                                            ObservationForegroundService.updateState {
+                                                it.copy(
+                                                    learningMode = it.learningMode.copy(
+                                                        isEnabled = false,
+                                                        accumulatedDurationMs = it.learningMode.accumulatedDurationMs +
+                                                            (System.currentTimeMillis() - it.learningMode.startTimeMs).coerceAtLeast(0L)
+                                                    )
+                                                )
+                                            }
+                                        } else {
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                "Learning Mode must run for at least 30 minutes.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     }
                                 }
                             )
@@ -567,6 +600,20 @@ fun LearningModeScreen(
     onToggleLearning: (Boolean) -> Unit
 ) {
     val learning = state.learningMode
+    var clockNow by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(learning.isEnabled, learning.startTimeMs) {
+        while (learning.isEnabled) {
+            clockNow = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+
+    val elapsedMillis = learning.accumulatedDurationMs +
+        if (learning.isEnabled) (clockNow - learning.startTimeMs).coerceAtLeast(0L) else 0L
+    val elapsedMinutes = (elapsedMillis / 60000L).toInt()
+    val minimumReached = elapsedMillis >= learning.targetDurationMs
+    val canToggle = !learning.isEnabled || minimumReached
 
     Column(
         modifier = Modifier
@@ -601,20 +648,33 @@ fun LearningModeScreen(
                 ) {
                     Column {
                         Text("Status: " + if (learning.isEnabled) "ACTIVE" else "INACTIVE", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Elapsed Time: ${learning.totalElapsedMinutes} / 30 mins", color = Color.Gray, fontSize = 12.sp)
+                        Text("Elapsed Time: $elapsedMinutes / 30 mins", color = Color.Gray, fontSize = 12.sp)
                         Text("Rounds Collected: ${learning.roundsCollectedDuringLearning}", color = Color.Gray, fontSize = 12.sp)
                     }
 
                     Switch(
                         checked = learning.isEnabled,
+                        enabled = canToggle,
                         onCheckedChange = onToggleLearning
                     )
                 }
 
-                if (learning.isEnabled) {
+                if (learning.isEnabled && !minimumReached) {
                     Text(
-                        text = "Suggestions are actively suppressed. Analysis cannot guarantee future game results.",
+                        text = "Minimum period in progress. Directional suggestions remain locked until 30 minutes have elapsed.",
+                        color = Color(0xFFF59E0B),
+                        fontSize = 11.sp
+                    )
+                } else if (learning.isEnabled) {
+                    Text(
+                        text = "30-minute minimum completed. You may now end Learning Mode.",
                         color = Color(0xFF38BDF8),
+                        fontSize = 11.sp
+                    )
+                } else {
+                    Text(
+                        text = "Start Learning Mode to collect a fresh 30-minute observation sample.",
+                        color = Color.Gray,
                         fontSize = 11.sp
                     )
                 }

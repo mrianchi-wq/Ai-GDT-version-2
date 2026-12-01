@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
+
+const port = 3187;
+const baseUrl = `http://127.0.0.1:${port}`;
+const ciAdminKey = 'CI-Only-Temporary-Owner-Key-32Chars!';
+const child = spawn(
+  process.execPath,
+  ['node_modules/tsx/dist/cli.mjs', 'server.ts'],
+  {
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      PORT: String(port),
+      AI_GDT_OWNER_EMAIL: 'owner@aigdt.test',
+      AI_GDT_ADMIN_ACCESS_KEY: ciAdminKey,
+      AI_GDT_ADMIN_SETUP_TOKEN: '',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }
+);
+
+let output = '';
+child.stdout.on('data', (chunk) => { output += chunk.toString(); });
+child.stderr.on('data', (chunk) => { output += chunk.toString(); });
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (child.exitCode !== null) {
+      throw new Error(`Server exited before becoming healthy:\n${output}`);
+    }
+    try {
+      const response = await fetch(`${baseUrl}/api/health`);
+      if (response.ok) return;
+    } catch {
+      // Server is still starting.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`Server did not become healthy in 30 seconds:\n${output}`);
+}
+
+async function jsonRequest(path, { token, method = 'GET', body, headers = {} } = {}) {
+  const requestHeaders = { ...headers };
+  if (token) requestHeaders.Authorization = `Bearer ${token}`;
+  if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';
+  return fetch(`${baseUrl}${path}`, {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+try {
+  await waitForServer();
+
+  const firstGuestResponse = await jsonRequest('/api/auth/me');
+  assert.equal(firstGuestResponse.status, 200);
+  const firstGuest = await firstGuestResponse.json();
+  assert.ok(firstGuest.token);
+  assert.ok(firstGuest.user.id);
+
+  const createResponse = await jsonRequest('/api/sessions', {
+    token: firstGuest.token,
+    method: 'POST',
+    body: { name: 'Security Smoke Test Session' },
+  });
+  assert.equal(createResponse.status, 201);
+  const created = await createResponse.json();
+  const sessionId = created.session.sessionId;
+  assert.ok(sessionId);
+
+  const ownSessionResponse = await jsonRequest(`/api/sessions/${sessionId}`, {
+    token: firstGuest.token,
+  });
+  assert.equal(ownSessionResponse.status, 200);
+
+  const secondGuestResponse = await jsonRequest('/api/auth/me');
+  assert.equal(secondGuestResponse.status, 200);
+  const secondGuest = await secondGuestResponse.json();
+  assert.notEqual(firstGuest.user.id, secondGuest.user.id);
+
+  const crossAccountRead = await jsonRequest(`/api/sessions/${sessionId}`, {
+    token: secondGuest.token,
+  });
+  assert.equal(crossAccountRead.status, 404);
+
+  const spoofedIdentityRead = await jsonRequest(`/api/sessions/${sessionId}`, {
+    token: secondGuest.token,
+    headers: { 'x-gdt-user-id': firstGuest.user.id },
+  });
+  assert.equal(spoofedIdentityRead.status, 404);
+
+  const crossAccountWrite = await jsonRequest(`/api/sessions/${sessionId}/rounds`, {
+    token: secondGuest.token,
+    method: 'POST',
+    body: { result: 'DRAGON' },
+  });
+  assert.equal(crossAccountWrite.status, 404);
+
+  const unauthenticatedWorkspace = await jsonRequest('/api/sessions');
+  assert.equal(unauthenticatedWorkspace.status, 401);
+
+  const firstOwnerSetupWithoutBootstrap = await jsonRequest('/api/auth/setup-admin-key', {
+    method: 'POST',
+    body: {
+      email: process.env.AI_GDT_OWNER_EMAIL || 'mrianchi@gmail.com',
+      newAdminKey: 'ThisIsOnlyATestKeyAndMustNotBeSaved',
+    },
+  });
+  assert.equal(firstOwnerSetupWithoutBootstrap.status, 403);
+
+  const ownerLoginResponse = await jsonRequest('/api/auth/login', {
+    method: 'POST',
+    body: {
+      email: 'owner@aigdt.test',
+      displayName: 'CI Owner',
+      adminAccessKey: ciAdminKey,
+    },
+  });
+  assert.equal(ownerLoginResponse.status, 200);
+  const ownerLogin = await ownerLoginResponse.json();
+  assert.equal(ownerLogin.user.role, 'OWNER_ADMIN');
+
+  const adminOverview = await jsonRequest('/api/admin/overview', { token: ownerLogin.token });
+  assert.equal(adminOverview.status, 200);
+
+  const ticketResponse = await jsonRequest('/api/admin/backup/create-ticket', {
+    token: ownerLogin.token,
+    method: 'POST',
+    body: {},
+  });
+  assert.equal(ticketResponse.status, 200);
+  const ticket = await ticketResponse.json();
+
+  const backupResponse = await jsonRequest(
+    `/api/admin/backup/download?ticket=${encodeURIComponent(ticket.ticketId)}`,
+    { token: ownerLogin.token }
+  );
+  assert.equal(backupResponse.status, 200);
+  assert.match(backupResponse.headers.get('content-disposition') || '', /ai-gdt-backup-.*\x2ejson\x2egz/);
+  const compressed = Buffer.from(await backupResponse.arrayBuffer());
+  const backupText = gunzipSync(compressed).toString('utf8');
+  const backup = JSON.parse(backupText);
+  assert.ok(Object.values(backup.database.users).every((user) =>
+    !('sessionToken' in user) && !('sessionTokenIssuedAt' in user) && !('passwordHash' in user)
+  ));
+  assert.equal(backupText.includes(ciAdminKey), false);
+
+  process.stdout.write('AI GDT server smoke tests passed: guest isolation, session ownership, authentication, owner setup, and credential-free backup.\n');
+} catch (error) {
+  process.stderr.write(`AI GDT server smoke tests failed: ${error instanceof Error ? error.stack : String(error)}\n`);
+  process.stderr.write(output);
+  process.exitCode = 1;
+} finally {
+  child.kill('SIGTERM');
+  await new Promise((resolve) => {
+    if (child.exitCode !== null) return resolve();
+    child.once('exit', resolve);
+    setTimeout(resolve, 3000);
+  });
+}

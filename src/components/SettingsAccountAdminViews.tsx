@@ -322,6 +322,7 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
   const [accessKeyInput, setAccessKeyInput] = useState('');
   const [newKeyInput, setNewKeyInput] = useState('');
   const [confirmKeyInput, setConfirmKeyInput] = useState('');
+  const [setupTokenInput, setSetupTokenInput] = useState('');
   const [needsKeyReset, setNeedsKeyReset] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [adminData, setAdminData] = useState<AdminOverviewData | null>(null);
@@ -389,8 +390,8 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
   const handleEstablishNewKey = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    if (!newKeyInput || newKeyInput.length < 8) {
-      setAuthError('New Administrator Key must be at least 8 characters long.');
+    if (!newKeyInput || newKeyInput.length < 16) {
+      setAuthError('New Administrator Key must be at least 16 characters long.');
       return;
     }
     if (newKeyInput !== confirmKeyInput) {
@@ -398,11 +399,12 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
       return;
     }
     try {
-      const res = await setupAdminKey(ownerEmailInput, newKeyInput);
+      const res = await setupAdminKey(ownerEmailInput, newKeyInput, setupTokenInput);
       onUserUpdated(res.user);
       setNeedsKeyReset(false);
       setNewKeyInput('');
       setConfirmKeyInput('');
+      setSetupTokenInput('');
       setAdminNotice('New Administrator Access Key established successfully.');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Failed to establish administrator key.');
@@ -416,7 +418,7 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
     try {
       await downloadBackupArchive();
       setBackupDownloadNotice(
-        'Backup archive (ai-gdt-backup-20261012_152241.tar.gz) downloaded successfully to your device.'
+        'Secure compressed database snapshot (credentials excluded) downloaded successfully to your device.'
       );
     } catch (err) {
       setBackupDownloadError(
@@ -526,7 +528,21 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                New Private Administrator Access Key (min 8 chars)
+                One-Time Deployment Bootstrap Token
+              </label>
+              <input
+                type="password"
+                value={setupTokenInput}
+                onChange={(e) => setSetupTokenInput(e.target.value)}
+                placeholder="Enter the one-time token configured by the app owner..."
+                autoComplete="off"
+                className="w-full min-h-[44px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                New Private Administrator Access Key (min 16 chars)
               </label>
               <input
                 type="password"

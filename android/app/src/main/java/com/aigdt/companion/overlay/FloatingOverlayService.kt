@@ -49,7 +49,7 @@ class FloatingOverlayService : Service() {
     private var overlayView: View? = null
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var stateCollectJob: Job? = null
-    private val apiClient = AiGdtDataEngineClient()
+    private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -170,6 +170,7 @@ class FloatingOverlayService : Service() {
 
                 it.copy(
                     lastDetectedOutcome = outcome,
+                    lastAutoRecordedOutcome = outcome,
                     lastDetectionStatus = RecognitionStatus.MANUAL_ENTRY,
                     lastDetectionConfidence = 1.0f,
                     lastDetectionTimestampMs = System.currentTimeMillis(),
@@ -179,6 +180,7 @@ class FloatingOverlayService : Service() {
             }
 
             scope.launch {
+                apiClient.updateBaseUrl(state.backendUrl)
                 apiClient.recordRound(
                     sessionId = state.activeSessionId,
                     outcome = outcome,

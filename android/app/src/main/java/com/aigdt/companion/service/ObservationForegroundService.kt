@@ -69,7 +69,7 @@ class ObservationForegroundService : LifecycleService() {
     private var observationLoopJob: Job? = null
 
     private val recognitionEngine = ResultRecognitionEngine()
-    private val apiClient = AiGdtDataEngineClient()
+    private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
 
     override fun onCreate() {
         super.onCreate()
@@ -87,9 +87,25 @@ class ObservationForegroundService : LifecycleService() {
                 val backendUrl = intent.getStringExtra(EXTRA_BACKEND_URL) ?: "http://10.0.2.2:3000"
 
                 apiClient.updateBaseUrl(backendUrl)
-                updateState { it.copy(activeSessionId = sessionId, backendUrl = backendUrl) }
+                updateState {
+                    it.copy(
+                        activeSessionId = sessionId,
+                        backendUrl = backendUrl,
+                        lastDetectedOutcome = null,
+                        lastAutoRecordedOutcome = null,
+                        lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
+                        lastDetectionTimestampMs = 0L
+                    )
+                }
 
                 startForeground(NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"))
+
+                lifecycleScope.launch {
+                    val backendSessionId = apiClient.ensureSessionId()
+                    if (!backendSessionId.isNullOrBlank()) {
+                        updateState { it.copy(activeSessionId = backendSessionId) }
+                    }
+                }
 
                 if (resultCode != 0 && dataIntent != null) {
                     initMediaProjection(resultCode, dataIntent)
@@ -122,8 +138,11 @@ class ObservationForegroundService : LifecycleService() {
         }, null)
 
         val metrics = resources.displayMetrics
-        val width = 720
-        val height = 1280
+        // Preserve the device's aspect ratio while bounding OCR memory use.
+        val maxDimension = maxOf(metrics.widthPixels, metrics.heightPixels).coerceAtLeast(1)
+        val scale = minOf(1f, 1280f / maxDimension.toFloat())
+        val width = (metrics.widthPixels * scale).toInt().coerceAtLeast(1)
+        val height = (metrics.heightPixels * scale).toInt().coerceAtLeast(1)
         val density = metrics.densityDpi
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
@@ -175,21 +194,23 @@ class ObservationForegroundService : LifecycleService() {
                             image.height,
                             Bitmap.Config.ARGB_8888
                         )
-                        bitmap.copyPixelsFromBuffer(buffer)
+                        try {
+                            bitmap.copyPixelsFromBuffer(buffer)
 
-                        // Analyze frame with ML Kit OCR
-                        val observationResult = recognitionEngine.analyzeFrame(bitmap)
-                        bitmap.recycle()
-
-                        if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
-                            handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
-                        } else {
-                            updateState {
-                                it.copy(
-                                    lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
-                                    lastDetectionTimestampMs = System.currentTimeMillis()
-                                )
+                            // Analyze frame with ML Kit OCR
+                            val observationResult = recognitionEngine.analyzeFrame(bitmap)
+                            if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
+                                handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
+                            } else {
+                                updateState {
+                                    it.copy(
+                                        lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
+                                        lastDetectionTimestampMs = System.currentTimeMillis()
+                                    )
+                                }
                             }
+                        } finally {
+                            bitmap.recycle()
                         }
                     } catch (e: Exception) {
                         // Safe skip on frame drops
@@ -203,9 +224,13 @@ class ObservationForegroundService : LifecycleService() {
 
     private fun handleDetectedOutcome(outcome: Outcome, confidence: Float) {
         val currentState = _observationState.value
-        // Avoid duplicate spam if same outcome detected within 4 seconds
-        val timeSinceLast = System.currentTimeMillis() - currentState.lastDetectionTimestampMs
-        if (currentState.lastDetectedOutcome == outcome && timeSinceLast < 4000L) {
+        // A stable result label can remain visible for an entire round. Never
+        // count it again merely because a time-based cooldown expired: that
+        // creates phantom rounds from repeated screen captures. A new distinct
+        // result re-arms automatic recording. Consecutive identical outcomes
+        // must be entered manually because OCR alone cannot identify the round
+        // boundary reliably.
+        if (currentState.lastAutoRecordedOutcome == outcome) {
             return
         }
 
@@ -245,6 +270,7 @@ class ObservationForegroundService : LifecycleService() {
         updateState {
             it.copy(
                 lastDetectedOutcome = outcome,
+                lastAutoRecordedOutcome = outcome,
                 lastDetectionConfidence = confidence,
                 lastDetectionStatus = RecognitionStatus.CONFIRMED,
                 lastDetectionTimestampMs = System.currentTimeMillis(),

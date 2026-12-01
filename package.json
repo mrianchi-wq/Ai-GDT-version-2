@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "test": "tsx src/engine/verifyCoreEngine.ts",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:server": "node scripts/smoke-server.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -29,7 +30,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",

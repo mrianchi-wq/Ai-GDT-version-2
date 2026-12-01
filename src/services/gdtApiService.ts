@@ -45,9 +45,9 @@ export interface AdminOverviewData {
 
 export function getStoredToken(): string {
   try {
-    return localStorage.getItem(STORAGE_KEYS.TOKEN) || 'tok-public-analyst-default';
+    return localStorage.getItem(STORAGE_KEYS.TOKEN) || '';
   } catch {
-    return 'tok-public-analyst-default';
+    return '';
   }
 }
 
@@ -73,6 +73,12 @@ export function getStoredUser(): UserProfile {
 
 export function saveStoredAuth(user: UserProfile, token: string): void {
   try {
+    const previousUser = getStoredUser();
+    if (previousUser.id && previousUser.id !== user.id) {
+      // Never carry one account's offline cache into another account's workspace.
+      localStorage.removeItem(STORAGE_KEYS.SESSIONS);
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_ID);
+    }
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
     localStorage.setItem(STORAGE_KEYS.TOKEN, token);
   } catch {
@@ -162,13 +168,12 @@ export async function fetchInitialWorkspace(): Promise<{
   isOfflineFallback: boolean;
 }> {
   try {
-    const [authRes, sessionsRes] = await Promise.all([
-      apiRequest<{ user: UserProfile; token: string }>('/api/auth/me'),
-      apiRequest<{ sessions: SessionData[] }>('/api/sessions'),
-    ]);
-
+    // Establish or refresh the private guest/account session first. The
+    // returned bearer token is required for all subsequent workspace requests.
+    const authRes = await apiRequest<{ user: UserProfile; token: string }>('/api/auth/me');
     saveStoredAuth(authRes.user, authRes.token);
 
+    const sessionsRes = await apiRequest<{ sessions: SessionData[] }>('/api/sessions');
     let sessions = sessionsRes.sessions;
     if (!sessions || sessions.length === 0) {
       const created = await apiRequest<{ session: SessionData }>('/api/sessions', {
@@ -554,13 +559,14 @@ export async function checkAdminKeyStatus(): Promise<{
 
 export async function setupAdminKey(
   email: string,
-  newAdminKey: string
+  newAdminKey: string,
+  setupToken: string
 ): Promise<{ user: UserProfile; token: string }> {
   const res = await apiRequest<{ user: UserProfile; token: string }>(
     '/api/auth/setup-admin-key',
     {
       method: 'POST',
-      body: JSON.stringify({ email, newAdminKey }),
+      body: JSON.stringify({ email, newAdminKey, setupToken }),
     }
   );
   saveStoredAuth(res.user, res.token);
@@ -596,7 +602,7 @@ export async function downloadBackupArchive(): Promise<void> {
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'ai-gdt-backup-20261012_152241.tar.gz';
+  a.download = 'ai-gdt-backup.json.gz';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
