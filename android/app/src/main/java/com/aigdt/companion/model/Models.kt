@@ -105,6 +105,7 @@ data class CompanionObservationState(
     val lastAutoRecordedOutcome: Outcome? = null,
     val lastAutoHistorySignature: String? = null,
     val lastDetectionConfidence: Float = 0f,
+    val lastDetectionRawText: String = "",
     val lastDetectionStatus: RecognitionStatus = RecognitionStatus.INSUFFICIENT_DATA,
     val lastDetectionTimestampMs: Long = 0L,
     val totalRoundsObserved: Int = 0,
