@@ -595,7 +595,11 @@ async function startServer() {
 
   app.post('/api/auth/logout-admin', requireAuthenticatedSession, (req, res) => {
     const current = resolveUserFromRequest(req);
-    recordAudit(current, 'ROLE_DOWNGRADE', 'Exited Owner/Admin mode into a fresh isolated guest workspace.');
+    if (current.role === 'OWNER_ADMIN') {
+      const ownerRecord = db.users[current.id];
+      if (ownerRecord) ownerRecord.sessionToken = createSessionToken('owner');
+    }
+    recordAudit(current, 'ROLE_DOWNGRADE', 'Exited Owner/Admin mode into a fresh isolated guest workspace; prior owner session revoked.');
     saveDatabase(db);
     res.json(createGuestSession());
   });
