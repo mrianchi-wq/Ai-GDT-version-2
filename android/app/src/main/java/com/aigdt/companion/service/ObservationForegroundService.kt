@@ -214,10 +214,7 @@ class ObservationForegroundService : LifecycleService() {
         // result re-arms automatic recording. Consecutive identical outcomes
         // must be entered manually because OCR alone cannot identify the round
         // boundary reliably.
-        if (
-            currentState.lastDetectionStatus == RecognitionStatus.CONFIRMED &&
-            currentState.lastDetectedOutcome == outcome
-        ) {
+        if (currentState.lastAutoRecordedOutcome == outcome) {
             return
         }
 
