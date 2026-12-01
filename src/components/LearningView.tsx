@@ -42,6 +42,11 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
           <div className="text-[11px] text-slate-400 mt-1">
             Rounds with active prior analytical signals
           </div>
+          <div className="text-[11px] text-slate-400 mt-2">
+            Master ensemble Brier: {learningState.compositeBrierScore != null
+              ? learningState.compositeBrierScore.toFixed(4)
+              : 'N/A'} · n={learningState.compositeBrierEvaluatedRounds ?? 0}
+          </div>
         </div>
 
         <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
@@ -75,7 +80,7 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
           </p>
         </div>
         <p className="text-[11px] text-slate-400">
-          Normalized multiclass Brier score: 0 is perfect and 1 is worst; lower is better. It is calculated only when the three model allocations were saved before the outcome. Older rounds without saved allocations are excluded.
+          Normalized multiclass allocation Brier score: 0 is perfect and 1 is worst; lower is better. Module and master-ensemble scores use the three-way allocations saved before each outcome. Insufficient modules and older rounds without saved allocations are excluded.
         </p>
 
         <div className="overflow-x-auto">
@@ -112,7 +117,7 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
                     {m.brierScore !== null ? (
                       <>
                         <span>{m.brierScore.toFixed(4)}</span>
-                        <span className="block text-[10px] text-slate-500">n={m.brierEvaluatedRounds}</span>
+                        <span className="block text-[10px] text-slate-500">n={m.brierEvaluatedRounds ?? 0}</span>
                       </>
                     ) : 'N/A'}
                   </td>
