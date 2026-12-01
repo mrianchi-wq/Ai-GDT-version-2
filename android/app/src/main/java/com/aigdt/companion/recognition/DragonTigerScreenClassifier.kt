@@ -8,6 +8,9 @@ import java.util.Locale
  * pages containing an isolated D/T result do not get recorded as game rounds.
  */
 object DragonTigerScreenClassifier {
+    fun isYonoPortraitScreen(ocrText: String): Boolean =
+        Regex("\\bYONO\\b", RegexOption.IGNORE_CASE).containsMatchIn(ocrText)
+
     fun isSupportedGameScreen(ocrText: String): Boolean {
         val text = ocrText.uppercase(Locale.ROOT)
         val hasDragon = Regex("\\bDRAGON\\b").containsMatchIn(text)
