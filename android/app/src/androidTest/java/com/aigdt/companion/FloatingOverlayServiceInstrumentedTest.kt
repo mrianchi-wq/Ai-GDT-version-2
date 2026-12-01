@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,17 +26,17 @@ class FloatingOverlayServiceInstrumentedTest {
         )
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            val trigger = device.findObject(By.textContains("Launch Movable Floating Overlay"))
+            val triggerSelector = By.textContains("Launch Movable Floating Overlay")
             assertTrue(
                 "The AI GDT floating-overlay trigger button is not visible.",
-                trigger.waitForExists(8_000L)
+                device.wait(Until.hasObject(triggerSelector), 8_000L)
             )
-            trigger.click()
+            device.findObject(triggerSelector).click()
 
-            val overlayHeader = device.findObject(By.text("AI GDT COMPANION"))
+            val overlayHeaderSelector = By.text("AI GDT COMPANION")
             assertTrue(
                 "Tapping the AI GDT trigger did not display the floating panel.",
-                overlayHeader.waitForExists(8_000L)
+                device.wait(Until.hasObject(overlayHeaderSelector), 8_000L)
             )
 
             assertTrue(
@@ -50,7 +51,7 @@ class FloatingOverlayServiceInstrumentedTest {
 
             assertTrue(
                 "The 20% floating panel disappeared after switching to another app.",
-                overlayHeader.waitForExists(5_000L)
+                device.wait(Until.hasObject(overlayHeaderSelector), 5_000L)
             )
             assertTrue(
                 "Overlay service stopped when AI GDT moved to the background.",
