@@ -15,6 +15,7 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import com.aigdt.companion.R
 import com.aigdt.companion.model.ObservationStatus
@@ -237,6 +238,8 @@ class FloatingOverlayService : Service() {
     }
 
     private fun observeCompanionState() {
+        val recentOutcomes = ArrayDeque<Outcome>()
+        var lastRenderedRound = -1
         stateCollectJob = scope.launch {
             ObservationForegroundService.observationState.collectLatest { state ->
                 overlayView?.let { view ->
@@ -248,6 +251,31 @@ class FloatingOverlayService : Service() {
                     val resultText = view.findViewById<TextView>(R.id.tv_overlay_last_result)
                     val pauseResumeBtn = view.findViewById<Button>(R.id.btn_overlay_pause_resume)
                     val miniSummary = view.findViewById<TextView>(R.id.tv_overlay_mini_summary)
+                    val dragonPctText = view.findViewById<TextView>(R.id.tv_overlay_dragon_pct)
+                    val tigerPctText = view.findViewById<TextView>(R.id.tv_overlay_tiger_pct)
+                    val dragonBar = view.findViewById<ProgressBar>(R.id.pb_overlay_dragon)
+                    val tigerBar = view.findViewById<ProgressBar>(R.id.pb_overlay_tiger)
+                    val recentPattern = view.findViewById<TextView>(R.id.tv_overlay_recent_pattern)
+
+                    // Add one chip only when the observed round count advances.
+                    if (state.totalRoundsObserved > lastRenderedRound) {
+                        state.lastDetectedOutcome?.let { outcome ->
+                            recentOutcomes.addLast(outcome)
+                            while (recentOutcomes.size > 10) recentOutcomes.removeFirst()
+                        }
+                        lastRenderedRound = state.totalRoundsObserved
+                    }
+                    recentPattern.text = if (recentOutcomes.isEmpty()) {
+                        "—  —  —  —  —  —  —  —  —  —"
+                    } else {
+                        recentOutcomes.joinToString("   ") { outcome ->
+                            when (outcome) {
+                                Outcome.DRAGON -> "🔵D"
+                                Outcome.TIGER -> "🟠T"
+                                Outcome.TIE -> "🟢Tie"
+                            }
+                        }
+                    }
 
                     // Estimate fields
                     val estimateHeader = view.findViewById<TextView>(R.id.tv_overlay_estimate_header)
@@ -276,6 +304,12 @@ class FloatingOverlayService : Service() {
                     val rounds = state.totalRoundsObserved
                     roundText.text = "Round #${rounds} | D:${stats.dragonCount} T:${stats.tigerCount} E:${stats.tieCount}"
                     countsText.text = "D: ${stats.dragonPct.toInt()}%  T: ${stats.tigerPct.toInt()}%  E: ${stats.tiePct.toInt()}%"
+
+                    // These bars show observed historical frequency, not win probability.
+                    dragonPctText.text = "${stats.dragonPct.toInt()}%"
+                    tigerPctText.text = "${stats.tigerPct.toInt()}%"
+                    dragonBar.progress = stats.dragonPct.toInt().coerceIn(0, 100)
+                    tigerBar.progress = stats.tigerPct.toInt().coerceIn(0, 100)
 
                     val streakOutcome = stats.currentStreakOutcome?.name?.take(1) ?: "—"
                     streakText.text = "Streak: $streakOutcome × ${stats.currentStreakCount}"
