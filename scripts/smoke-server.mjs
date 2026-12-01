@@ -1,10 +1,41 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 
 const port = 3187;
 const baseUrl = `http://127.0.0.1:${port}`;
 const ciAdminKey = 'CI-Only-Temporary-Owner-Key-32Chars!';
+const testDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-gdt-security-smoke-'));
+const legacyOwnerToken = 'legacy-owner-token-for-migration-test';
+const legacyAnalystToken = 'legacy-analyst-token-for-migration-test';
+fs.writeFileSync(path.join(testDataDir, 'gdt_database.json'), JSON.stringify({
+  users: {
+    'usr-public-analyst-01': {
+      id: 'usr-public-analyst-01',
+      email: 'analyst@aigdt.lab',
+      displayName: 'Legacy Analyst',
+      role: 'PUBLIC_ANALYST',
+      createdAt: new Date().toISOString(),
+      lastActiveAt: new Date().toISOString(),
+      sessionToken: legacyAnalystToken
+    },
+    'usr-owner-admin-01': {
+      id: 'usr-owner-admin-01',
+      email: 'owner@aigdt.test',
+      displayName: 'Legacy Owner',
+      role: 'OWNER_ADMIN',
+      createdAt: new Date().toISOString(),
+      lastActiveAt: new Date().toISOString(),
+      sessionToken: legacyOwnerToken
+    }
+  },
+  sessions: {},
+  globalBaselineConfig: {},
+  auditLogs: []
+}), { mode: 0o600 });
 const child = spawn(
   process.execPath,
   ['node_modules/tsx/dist/cli.mjs', 'server.ts'],
@@ -16,6 +47,7 @@ const child = spawn(
       AI_GDT_OWNER_EMAIL: 'owner@aigdt.test',
       AI_GDT_ADMIN_ACCESS_KEY: ciAdminKey,
       AI_GDT_ADMIN_SETUP_TOKEN: '',
+      AI_GDT_DATA_DIR: testDataDir,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   }
@@ -62,6 +94,20 @@ try {
   assert.equal(healthSecurityResponse.headers.get('x-frame-options'), 'DENY');
   assert.equal(healthSecurityResponse.headers.get('referrer-policy'), 'no-referrer');
   assert.match(healthSecurityResponse.headers.get('cache-control') || '', /no-store/);
+
+  // The first startup must invalidate bearer tokens from the legacy committed database.
+  const legacyAnalystAccess = await jsonRequest('/api/sessions', { token: legacyAnalystToken });
+  assert.equal(legacyAnalystAccess.status, 401);
+  const legacyOwnerAccess = await jsonRequest('/api/admin/overview', { token: legacyOwnerToken });
+  assert.equal(legacyOwnerAccess.status, 401);
+
+  const migratedDatabase = JSON.parse(fs.readFileSync(path.join(testDataDir, 'gdt_database.json'), 'utf8'));
+  assert.equal(migratedDatabase.authVersion, 3);
+  assert.ok(Object.values(migratedDatabase.users).every((user) =>
+    user.sessionToken !== legacyAnalystToken &&
+    user.sessionToken !== legacyOwnerToken &&
+    Number.isFinite(user.sessionTokenIssuedAt)
+  ));
 
   const firstGuestResponse = await jsonRequest('/api/auth/me');
   assert.equal(firstGuestResponse.status, 200);
@@ -169,4 +215,5 @@ try {
     child.once('exit', resolve);
     setTimeout(resolve, 3000);
   });
+  fs.rmSync(testDataDir, { recursive: true, force: true });
 }
