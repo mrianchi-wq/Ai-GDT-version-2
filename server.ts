@@ -1183,6 +1183,10 @@ async function startServer() {
   // Generate single-use, 60-second download ticket (credentials never exposed in URL)
   app.post('/api/admin/backup/create-ticket', requireOwnerAdmin, (req, res) => {
     const user = resolveUserFromRequest(req);
+    if (!fs.existsSync(BACKUP_FILE) || !fs.statSync(BACKUP_FILE).isFile()) {
+      res.status(404).json({ error: 'BACKUP_NOT_CONFIGURED', message: 'No server backup archive is configured.' });
+      return;
+    }
     const ticketId = createDownloadTicket(user.id);
     recordAudit(user, 'DOWNLOAD_TICKET_CREATED', 'Generated single-use 60-second backup download ticket.');
     saveDatabase(db);
