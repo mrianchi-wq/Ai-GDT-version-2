@@ -1,11 +1,15 @@
 package com.aigdt.companion.overlay
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -16,6 +20,8 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.app.NotificationCompat
+import com.aigdt.companion.MainActivity
 import com.aigdt.companion.R
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
@@ -50,15 +56,88 @@ class FloatingOverlayService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var stateCollectJob: Job? = null
     private val apiClient = AiGdtDataEngineClient()
+    private var overlayAttached = false
+
+    companion object {
+        private const val NOTIFICATION_CHANNEL_ID = "ai_gdt_overlay_channel"
+        private const val NOTIFICATION_ID = 4041
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        setupOverlayView()
-        observeCompanionState()
-        ObservationForegroundService.updateState { it.copy(isOverlayShowing = true) }
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "STOP_FLOATING_OVERLAY") {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        // Keep the user-requested overlay alive while another app is in the foreground.
+        startForeground(NOTIFICATION_ID, buildNotification())
+
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        if (!overlayAttached) {
+            try {
+                setupOverlayView()
+                overlayAttached = true
+                observeCompanionState()
+                ObservationForegroundService.updateState { it.copy(isOverlayShowing = true) }
+            } catch (error: SecurityException) {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            } catch (error: WindowManager.BadTokenException) {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            } catch (error: IllegalStateException) {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                NOTIFICATION_CHANNEL_ID,
+                "AI GDT Floating Companion",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Keeps the floating companion available over other apps."
+            }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(): android.app.Notification {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, FloatingOverlayService::class.java).apply { action = "STOP_FLOATING_OVERLAY" },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setContentTitle("AI GDT floating companion is active")
+            .setContentText("The panel can remain visible while you use another app.")
+            .setContentIntent(openIntent)
+            .setOngoing(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Close panel", stopIntent)
+            .build()
     }
 
     private fun setupOverlayView() {
@@ -317,10 +396,16 @@ class FloatingOverlayService : Service() {
     override fun onDestroy() {
         stateCollectJob?.cancel()
         if (overlayView != null) {
-            windowManager?.removeView(overlayView)
+            try {
+                windowManager?.removeView(overlayView)
+            } catch (_: IllegalArgumentException) {
+                // The window may already have been detached by the system.
+            }
             overlayView = null
         }
+        overlayAttached = false
         ObservationForegroundService.updateState { it.copy(isOverlayShowing = false) }
+        scope.coroutineContext[Job]?.cancel()
         super.onDestroy()
     }
 }
