@@ -880,6 +880,18 @@ fun UpdatesScreen(context: Context) {
     var downloadedApk by remember { mutableStateOf<java.io.File?>(null) }
     var message by remember { mutableStateOf("Check for an owner-published update when you are ready.") }
 
+    LaunchedEffect(betaEnabled) {
+        checking = true
+        result = manager.checkForUpdate(if (betaEnabled) UpdateChannel.BETA else UpdateChannel.STABLE)
+        checking = false
+        message = when (val checked = result) {
+            is UpdateCheckResult.Available -> "Version ${checked.update.versionName} is available."
+            UpdateCheckResult.UpToDate -> "No newer eligible update is available."
+            is UpdateCheckResult.Failed -> checked.message
+            null -> "Update check did not complete."
+        }
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
