@@ -16,7 +16,7 @@ AI GDT is an experimental statistical analysis application for recording Dragon,
 - Screen observation starts only after Android's explicit MediaProjection permission and uses a visible foreground-service notification.
 - The companion does not tap, click, place bets, or automate game controls.
 - Ambiguous OCR results must be treated as insufficient data and can be entered manually.
-- Historical frequencies and patterns do not establish a reliable predictive edge. No accuracy, winnings, or return guarantees are made.
+- Historical frequencies and patterns do not establish a reliable predictive edge. No accuracy, winnings, or return guarantees are made. The intended Dragon/Tiger analysis and overlay features require a Google Play gambling-companion policy review before Play distribution; see `LAUNCH_READINESS.md`.
 
 ## Web development
 
