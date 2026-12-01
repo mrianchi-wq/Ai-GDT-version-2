@@ -180,6 +180,7 @@ class FloatingOverlayService : Service() {
             }
 
             scope.launch {
+                apiClient.updateBaseUrl(state.backendUrl)
                 apiClient.recordRound(
                     sessionId = state.activeSessionId,
                     outcome = outcome,
