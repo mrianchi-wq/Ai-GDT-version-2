@@ -31,7 +31,7 @@ const BACKUP_FILE = process.env.AI_GDT_BACKUP_FILE?.trim()
   : path.join(DATA_DIR, 'backups', 'ai-gdt-backup.tar.gz');
 
 const OWNER_EMAIL = (process.env.AI_GDT_OWNER_EMAIL || 'mrianchi@gmail.com').trim().toLowerCase();
-const OWNER_EMAILS = new Set<string>([OWNER_EMAIL, 'mrianchi@gmail.com'].filter(Boolean));
+const OWNER_EMAILS = new Set<string>([OWNER_EMAIL].filter(Boolean));
 const COMPROMISED_OWNER_SESSION_TOKENS = new Set([
   'tok-owner-admin-verified',
   'tok-owner-b60eb3bc4867032643b681de969061ae',
