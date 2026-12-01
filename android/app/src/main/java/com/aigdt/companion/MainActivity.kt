@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity() {
 
                                             it.copy(
                                                 lastDetectedOutcome = outcome,
+                                                lastAutoRecordedOutcome = outcome,
                                                 lastDetectionStatus = RecognitionStatus.MANUAL_ENTRY,
                                                 totalRoundsObserved = newRounds,
                                                 stats = curStats.copy(
