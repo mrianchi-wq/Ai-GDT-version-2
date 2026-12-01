@@ -23,7 +23,7 @@ import {
 
 dotenv.config();
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'gdt_database.json');
 
@@ -70,10 +70,11 @@ function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } 
   }
 
   const envKey = process.env.AI_GDT_ADMIN_ACCESS_KEY?.trim();
-  if (envKey && !REVOKED_ADMIN_KEYS.has(envKey)) {
+  if (envKey && envKey.length >= 16 && !REVOKED_ADMIN_KEYS.has(envKey)) {
     const hash = hashAdminKey(envKey);
     try {
       fs.writeFileSync(ADMIN_KEY_FILE, hash, { mode: 0o600 });
+  fs.chmodSync(ADMIN_KEY_FILE, 0o600);
     } catch {
       // ignore
     }
@@ -115,6 +116,7 @@ function verifyAdminKey(inputKey: string | undefined): {
   const legacyHash = crypto.createHash('sha256').update(cleanKey).digest('hex');
   if (constantTimeEquals(legacyHash, keyHash)) {
     fs.writeFileSync(ADMIN_KEY_FILE, hashAdminKey(cleanKey), { mode: 0o600 });
+    fs.chmodSync(ADMIN_KEY_FILE, 0o600);
     return { valid: true, reason: 'OK' };
   }
   return { valid: false, reason: 'KEY_INVALID' };
@@ -653,7 +655,7 @@ async function startServer() {
     const isAlreadyOwner = currentUser.role === 'OWNER_ADMIN';
     const configuredSetupToken = process.env.AI_GDT_ADMIN_SETUP_TOKEN?.trim() || '';
     const hasValidBootstrapToken =
-      configuredSetupToken.length > 0 &&
+      configuredSetupToken.length >= 32 &&
       typeof setupToken === 'string' &&
       constantTimeEquals(setupToken, configuredSetupToken);
 
