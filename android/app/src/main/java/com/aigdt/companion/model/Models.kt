@@ -103,7 +103,9 @@ data class CompanionObservationState(
     val observationStartTimeMs: Long = 0L,
     val lastDetectedOutcome: Outcome? = null,
     val lastAutoRecordedOutcome: Outcome? = null,
+    val lastAutoHistorySignature: String? = null,
     val lastDetectionConfidence: Float = 0f,
+    val lastDetectionRawText: String = "",
     val lastDetectionStatus: RecognitionStatus = RecognitionStatus.INSUFFICIENT_DATA,
     val lastDetectionTimestampMs: Long = 0L,
     val totalRoundsObserved: Int = 0,
@@ -111,7 +113,14 @@ data class CompanionObservationState(
     val backendUrl: String = "http://10.0.2.2:3000",
     val isConnectedToEngine: Boolean = false,
     val stats: CompanionSessionStats = CompanionSessionStats(),
-    val learningMode: LearningModeState = LearningModeState()
+    val learningMode: LearningModeState = LearningModeState(),
+    val lastDragonCardLabel: String? = null,
+    val lastTigerCardLabel: String? = null,
+    val cardRoundsRecorded: Int = 0,
+    val cardRecognitionMessage: String = "Waiting for both cards to be recognized",
+    val cardHistoryDragonPct: Float = 0f,
+    val cardHistoryTigerPct: Float = 0f,
+    val cardHistoryTiePct: Float = 0f
 ) {
     val isObserving: Boolean
         get() = observationStatus == ObservationStatus.OBSERVING
