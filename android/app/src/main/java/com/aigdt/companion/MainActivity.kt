@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var projectionManager: MediaProjectionManager
     private val apiClient = AiGdtDataEngineClient()
+    private var pendingOverlayPermission = false
 
     private val mediaProjectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -240,6 +241,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (pendingOverlayPermission) {
+            pendingOverlayPermission = false
+            if (Settings.canDrawOverlays(this)) {
+                startFloatingOverlayService()
+            } else {
+                Toast.makeText(this, "Overlay permission was not granted. Enable it to show the panel over other apps.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun startFloatingOverlayService() {
+        val intent = Intent(this, FloatingOverlayService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+    }
+
     private fun startObservationWorkflow() {
         val captureIntent = projectionManager.createScreenCaptureIntent()
         mediaProjectionLauncher.launch(captureIntent)
@@ -271,7 +293,8 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleOverlayWorkflow() {
         if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Please grant Overlay permission in Settings", Toast.LENGTH_LONG).show()
+            pendingOverlayPermission = true
+            Toast.makeText(this, "Allow AI GDT to display over other apps. The floating panel will start when you return.", Toast.LENGTH_LONG).show()
             val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
             startActivity(intent)
             return
@@ -281,7 +304,7 @@ class MainActivity : ComponentActivity() {
         if (currentState.isOverlayShowing) {
             stopService(Intent(this, FloatingOverlayService::class.java))
         } else {
-            startService(Intent(this, FloatingOverlayService::class.java))
+            startFloatingOverlayService()
         }
     }
 }
