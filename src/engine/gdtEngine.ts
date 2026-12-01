@@ -2402,7 +2402,6 @@ export function recomputeLearningState(rounds: RoundRecord[]): LearningState {
         ((previous * (state.compositeBrierEvaluatedRounds - 1) + compositeBrier) /
           state.compositeBrierEvaluatedRounds).toFixed(6)
       );
-      anyEvaluatedInRound = true;
     }
 
     for (const modDef of MODULE_DEFINITIONS) {
