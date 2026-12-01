@@ -2,7 +2,6 @@ package com.aigdt.companion.recognition
 
 import android.graphics.Bitmap
 import com.aigdt.companion.model.ObservationResult
-import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -11,25 +10,52 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * On-Device Optical & Vision Recognition Module
- * Strictly processes only the provided Bitmap from visible screen observation.
- * Never accesses background memory or hidden game data.
- * Ambiguous or missing labels produce INSUFFICIENT_DATA. ML Kit's text result
- * path does not provide a calibrated probability for the recognized outcome.
+ * On-device OCR for user-approved visible screen capture.
+ *
+ * The history row is made of separate colored tiles, so ML Kit may return one
+ * OCR element per tile rather than one long line. Collect the individual D/T/E
+ * elements in the narrow history band, sort them by x-position, then parse the
+ * ordered sequence. Full-word OCR remains a fallback for other supported layouts.
  */
 class ResultRecognitionEngine {
 
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
-    /**
-     * Process an input Bitmap asynchronously using Google ML Kit on-device OCR.
-     */
     suspend fun analyzeFrame(bitmap: Bitmap): ObservationResult = suspendCancellableCoroutine { continuation ->
         val image = InputImage.fromBitmap(bitmap, 0)
 
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
-                val result = parseOutcomeFromText(visionText.text)
+                if (!DragonTigerScreenClassifier.isSupportedGameScreen(visionText.text)) {
+                    val unrecognized = ObservationResult(
+                        outcome = null,
+                        rawText = "GAME_NOT_RECOGNIZED",
+                        confidence = 0f,
+                        status = RecognitionStatus.INSUFFICIENT_DATA
+                    )
+                    if (continuation.isActive) continuation.resume(unrecognized)
+                    return@addOnSuccessListener
+                }
+
+                val historyTokens = visionText.textBlocks
+                    .flatMap { it.lines }
+                    .flatMap { line -> line.elements }
+                    .mapNotNull { element ->
+                        val bounds = element.boundingBox ?: return@mapNotNull null
+                        val centerX = bounds.centerX().toFloat() / bitmap.width.coerceAtLeast(1)
+                        val centerY = bounds.centerY().toFloat() / bitmap.height.coerceAtLeast(1)
+
+                        // Yono-style portrait screen: history tiles sit immediately
+                        // above the companion overlay. Keep this band narrow so
+                        // overlay labels and betting controls are not read as history.
+                        val inHistoryBand = centerY in 0.33f..0.43f && centerX in 0.12f..0.90f
+                        if (inHistoryBand) centerX to element.text.trim() else null
+                    }
+                    .sortedBy { it.first }
+                    .map { it.second }
+
+                val historyResult = OutcomeHistoryStripParser.parseTokens(historyTokens)
+                val result = historyResult ?: OutcomeTextParser.parse(visionText.text)
                 if (continuation.isActive) continuation.resume(result)
             }
             .addOnFailureListener { exception ->
@@ -44,10 +70,6 @@ class ResultRecognitionEngine {
             }
     }
 
-    /**
-     * Parse only explicit, whole-word outcome labels. The parser deliberately
-     * prefers INSUFFICIENT_DATA over guessing from short substrings.
-     */
     fun parseOutcomeFromText(text: String): ObservationResult = OutcomeTextParser.parse(text)
 
     fun release() {

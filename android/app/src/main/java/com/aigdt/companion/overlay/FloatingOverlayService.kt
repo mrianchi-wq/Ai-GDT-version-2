@@ -337,7 +337,10 @@ class FloatingOverlayService : Service() {
                     // 4. Last Detected Outcome
                     resultText.text = when (state.lastDetectionStatus) {
                         RecognitionStatus.CONFIRMED -> state.lastDetectedOutcome?.name ?: "—"
-                        RecognitionStatus.INSUFFICIENT_DATA -> "INSUFFICIENT DATA"
+                        RecognitionStatus.INSUFFICIENT_DATA ->
+                            if (state.lastDetectionRawText == "GAME_NOT_RECOGNIZED") {
+                                "GAME NOT RECOGNIZED"
+                            } else "INSUFFICIENT DATA"
                         RecognitionStatus.MANUAL_ENTRY -> "MANUAL: ${state.lastDetectedOutcome?.name ?: "—"}"
                     }
 
@@ -357,9 +360,26 @@ class FloatingOverlayService : Service() {
                             val dEst = stats.experimentalDragonEstimate ?: stats.dragonPct
                             val tEst = stats.experimentalTigerEstimate ?: stats.tigerPct
                             val eEst = stats.experimentalTieEstimate ?: stats.tiePct
-                            estimateText.text = "D: ${dEst.toInt()}% | T: ${tEst.toInt()}% | Tie: ${eEst.toInt()}%"
-                            estimateText.setTextColor(0xFF38BDF8.toInt())
-                            estimateDisclaimer.text = "Empirical signal only. Historical frequencies cannot guarantee future outcomes."
+                            val estimates = listOf(
+                                Outcome.DRAGON to dEst,
+                                Outcome.TIGER to tEst,
+                                Outcome.TIE to eEst
+                            ).sortedByDescending { it.second }
+                            val leading = estimates[0]
+                            val runnerUp = estimates[1]
+                            val leadMargin = leading.second - runnerUp.second
+
+                            estimateText.text = when {
+                                rounds < 20 -> "Collecting evidence: $rounds/20 rounds"
+                                leadMargin >= 8f -> "Historical lean: ${leading.first.name} (${leading.second.toInt()}%)"
+                                else -> "No clear historical lean"
+                            }
+                            estimateText.setTextColor(
+                                if (rounds >= 20 && leadMargin >= 8f) 0xFF38BDF8.toInt()
+                                else 0xFF94A3B8.toInt()
+                            )
+                            estimateDisclaimer.text =
+                                "Historical frequency only — not a prediction or a reliable edge in random rounds."
                         }
                     }
 
