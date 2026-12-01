@@ -319,7 +319,7 @@ function loadDatabase(): DatabaseSchema {
         role: 'OWNER_ADMIN',
         createdAt: now,
         lastActiveAt: now,
-        sessionToken: '',
+        sessionTokenHash: '',
         sessionTokenIssuedAt: Date.now(),
       },
     },
