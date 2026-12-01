@@ -173,7 +173,13 @@ class MainActivity : ComponentActivity() {
                                                 lastDetectedOutcome = outcome,
                                                 lastAutoRecordedOutcome = outcome,
                                                 lastDetectionStatus = RecognitionStatus.MANUAL_ENTRY,
+                                                lastDetectionRawText = "MANUAL: ${outcome.name}",
                                                 totalRoundsObserved = newRounds,
+                                                learningMode = if (it.learningMode.isEnabled) {
+                                                    it.learningMode.copy(
+                                                        roundsCollectedDuringLearning = it.learningMode.roundsCollectedDuringLearning + 1
+                                                    )
+                                                } else it.learningMode,
                                                 stats = curStats.copy(
                                                     totalRounds = newRounds,
                                                     dragonCount = newD,
