@@ -2,7 +2,7 @@ name: AI GDT CI
 
 on:
   push:
-    branches: [main, "launch-hardening/**", "security/**"]
+    branches: [main, "launch-hardening/**", "security/**", "fix/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -39,8 +39,10 @@ jobs:
   android:
     name: Android companion debug build
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     env:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -60,17 +62,39 @@ jobs:
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
-      - name: Build Android APK
+      - name: Build Android APK and run unit tests
         working-directory: android
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+      - name: Verify and enable KVM for emulator
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm is unavailable on this GitHub-hosted runner; the Android emulator cannot use hardware acceleration."
+            exit 1
+          fi
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+          "$ANDROID_HOME/platform-tools/adb" kill-server || true
+          "$ANDROID_HOME/platform-tools/adb" start-server
       - name: Run Android Keystore security tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
+          target: aosp_atd
           arch: x86_64
-          script: cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            adb devices
+            cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest
+      - name: Emulator diagnostics on failure
+        if: failure()
+        run: |
+          ls -la /dev/kvm || true
+          "$ANDROID_HOME/platform-tools/adb" devices -l || true
+          ls -la "$HOME/.android/avd" 2>/dev/null || true
       - name: Install ClamAV scanner
         run: |
           sudo apt-get update
