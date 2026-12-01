@@ -1,0 +1,57 @@
+# AI GDT Version 2
+
+**Dragon vs Tiger — Tie Analysis & Observation Companion**
+
+AI GDT is an experimental statistical analysis application for recording Dragon, Tiger, and Tie outcomes, reviewing historical sessions, and observing visible game results with explicit Android permissions. It does not guarantee or predict independent random outcomes.
+
+## Components
+
+- **Web dashboard:** session history, statistics, rolling windows, streak and pattern analysis, transition matrices, scenario analysis, learning evaluation, import/export, and protected administration.
+- **Analysis engine:** ten deterministic statistical modules covering probability, statistical tests, mathematical measures, patterns, sequences, streaks, anomalies, scenarios, contradiction checks, and empirical learning.
+- **Android companion:** visible MediaProjection observation, on-device ML Kit text recognition, manual result entry, pause/resume/stop controls, and a draggable floating overlay.
+- **Learning Mode:** collects observations for a 30-minute minimum period while suppressing directional suggestions.
+
+## Safety and limitations
+
+- Screen observation starts only after Android's explicit MediaProjection permission and uses a visible foreground-service notification.
+- The companion does not tap, click, place bets, or automate game controls.
+- Ambiguous OCR results must be treated as insufficient data and can be entered manually.
+- Historical frequencies and patterns do not establish a reliable predictive edge. No accuracy, winnings, or return guarantees are made.
+
+## Web development
+
+Requirements: Node.js 22 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+Validation commands:
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+## Android development
+
+Requirements: JDK 17 and Android SDK 34.
+
+```bash
+cd android
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+```
+
+The debug APK is generated at:
+
+`android/app/build/outputs/apk/debug/app-debug.apk`
+
+## Environment configuration
+
+Copy `.env.example` to `.env` for local development and configure secrets only in the deployment secret manager. Do not commit `.env`, owner keys, bootstrap tokens, signing keys, or database credentials. First-time Owner/Admin setup requires `AI_GDT_ADMIN_SETUP_TOKEN` to be configured in the server environment.
+
+## Release status
+
+See [LAUNCH_READINESS.md](LAUNCH_READINESS.md) for the live release checklist. The current branch is still undergoing authentication, observation-reliability, build, and real-device verification; do not treat a debug APK as a production release.
