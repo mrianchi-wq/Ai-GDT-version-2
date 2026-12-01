@@ -147,7 +147,7 @@ function recoveryCodeDigest(challengeId: string, code: string): string {
 async function sendOwnerRecoveryEmail(email: string, code: string): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.AI_GDT_FROM_EMAIL?.trim();
-  if (!apiKey || !from || !process.env.AI_GDT_RECOVERY_SECRET) {
+  if (!apiKey || !from || (process.env.AI_GDT_RECOVERY_SECRET || '').trim().length < 32) {
     throw new Error('Owner recovery email is not configured.');
   }
   const response = await fetch('https://api.resend.com/emails', {
@@ -397,6 +397,18 @@ function requireOwnerAdmin(req: Request, res: Response, next: NextFunction) {
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
   app.use(express.json({ limit: '5mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -419,6 +431,11 @@ async function startServer() {
   });
 
   app.post('/api/auth/login', (req, res) => {
+    const loginIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (!allowRecoveryAttempt(`login:${loginIp}`, 10, 15 * 60 * 1000)) {
+      res.status(429).json({ error: 'LOGIN_RATE_LIMITED', message: 'Too many sign-in attempts. Wait 15 minutes and try again.' });
+      return;
+    }
     const { email, displayName, adminAccessKey } = req.body as {
       email?: string;
       displayName?: string;
@@ -573,7 +590,7 @@ async function startServer() {
     const configured = Boolean(
       process.env.RESEND_API_KEY?.trim() &&
       process.env.AI_GDT_FROM_EMAIL?.trim() &&
-      process.env.AI_GDT_RECOVERY_SECRET
+      (process.env.AI_GDT_RECOVERY_SECRET || '').trim().length >= 32
     );
     if (!configured) {
       res.status(503).json({ error: 'RECOVERY_UNAVAILABLE', message: 'Owner email recovery is not configured on the server yet.' });
@@ -2149,8 +2166,12 @@ startServer().catch((err) => {
     if (expectedBuffer.length === actualBuffer.length && crypto.timingSafeEqual(expectedBuffer, actualBuffer)) {
       return { valid: true, reason: 'OK' };
     }
-  } else if (inputHash === keyHash) {
-    return { valid: true, reason: 'OK' };
+  } else {
+    const expectedBuffer = Buffer.from(keyHash, 'hex');
+    const actualBuffer = Buffer.from(inputHash, 'hex');
+    if (expectedBuffer.length === actualBuffer.length && crypto.timingSafeEqual(expectedBuffer, actualBuffer)) {
+      return { valid: true, reason: 'OK' };
+    }
   }
   return { valid: false, reason: 'KEY_INVALID' };
 }
