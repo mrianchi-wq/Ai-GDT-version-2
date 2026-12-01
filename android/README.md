@@ -1,8 +1,8 @@
 # AI GDT — Native Android Observation Companion
 
-The AI GDT Native Android Companion is an independent observation application built for Android 8.0+ (API 26 to 34). It seamlessly bridges screen observation with the AI GDT statistical and mathematical analysis engine.
+The AI GDT Native Android Companion is an independent observation application built for Android 8.0+ (API 26 and later; target SDK API 36). It seamlessly bridges screen observation with the AI GDT statistical and mathematical analysis engine.
 
-## Core Architecture
+## App identity and distribution\n\n- Launcher name: **AI GDT**.\n- Product subtitle: **Dragon vs Tiger Analysis**.\n- Launcher emblem: opposing blue Dragon and gold Tiger profiles on an obsidian background.\n- Package identity remains `com.aigdt.companion`; do not change it for updates.\n\n## Core Architecture
 
 ```
 /android
