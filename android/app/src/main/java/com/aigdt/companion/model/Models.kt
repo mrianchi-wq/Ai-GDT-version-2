@@ -75,11 +75,19 @@ data class LearningModeState(
     val accumulatedDurationMs: Long = 0L,
     val roundsCollectedDuringLearning: Int = 0
 ) {
+    fun hasMetTargetAt(nowMs: Long): Boolean {
+        val activeElapsed = if (isEnabled) (nowMs - startTimeMs).coerceAtLeast(0L) else 0L
+        return accumulatedDurationMs + activeElapsed >= targetDurationMs
+    }
+
     val isTargetDurationMet: Boolean
-        get() = (accumulatedDurationMs + if (isEnabled) (System.currentTimeMillis() - startTimeMs) else 0L) >= targetDurationMs
+        get() = hasMetTargetAt(System.currentTimeMillis())
 
     val totalElapsedMinutes: Int
-        get() = (((accumulatedDurationMs + if (isEnabled) (System.currentTimeMillis() - startTimeMs) else 0L)) / 60000L).toInt()
+        get() {
+            val activeElapsed = if (isEnabled) (System.currentTimeMillis() - startTimeMs).coerceAtLeast(0L) else 0L
+            return ((accumulatedDurationMs + activeElapsed) / 60000L).toInt()
+        }
 }
 
 /**
