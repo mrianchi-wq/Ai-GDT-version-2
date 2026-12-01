@@ -10,14 +10,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * On-device recognition of visible game-screen content.
+ * On-device OCR for user-approved visible screen capture.
  *
- * The Yono-style history-strip path looks for a wide, compact OCR line in the
- * upper game area, away from the floating companion's own controls. It then
- * parses repeated D/T/Tie tokens. Explicit full-word labels remain a fallback.
- *
- * Recognition is limited to the user-approved MediaProjection bitmap. It does
- * not inspect hidden app data, network traffic, or game memory.
+ * The history row is made of separate colored tiles, so ML Kit may return one
+ * OCR element per tile rather than one long line. Collect the individual D/T/E
+ * elements in the narrow history band, sort them by x-position, then parse the
+ * ordered sequence. Full-word OCR remains a fallback for other supported layouts.
  */
 class ResultRecognitionEngine {
 
@@ -28,22 +26,24 @@ class ResultRecognitionEngine {
 
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
-                val historyResult = visionText.textBlocks
+                val historyTokens = visionText.textBlocks
                     .flatMap { it.lines }
-                    .mapNotNull { line ->
-                        val bounds = line.boundingBox ?: return@mapNotNull null
+                    .flatMap { line -> line.elements }
+                    .mapNotNull { element ->
+                        val bounds = element.boundingBox ?: return@mapNotNull null
+                        val centerX = bounds.centerX().toFloat() / bitmap.width.coerceAtLeast(1)
                         val centerY = bounds.centerY().toFloat() / bitmap.height.coerceAtLeast(1)
-                        val lineHeight = bounds.height().coerceAtLeast(1)
-                        val aspectRatio = bounds.width().toFloat() / lineHeight
-                        val isGameHistoryRegion =
-                            centerY in 0.20f..0.48f &&
-                            bounds.width() >= bitmap.width * 0.20f &&
-                            aspectRatio >= 3.5f
 
-                        if (isGameHistoryRegion) OutcomeHistoryStripParser.parse(line.text) else null
+                        // Yono-style portrait screen: history tiles sit immediately
+                        // above the companion overlay. Keep this band narrow so
+                        // overlay labels and betting controls are not read as history.
+                        val inHistoryBand = centerY in 0.33f..0.43f && centerX in 0.12f..0.90f
+                        if (inHistoryBand) centerX to element.text.trim() else null
                     }
-                    .maxByOrNull { it.rawText.length }
+                    .sortedBy { it.first }
+                    .map { it.second }
 
+                val historyResult = OutcomeHistoryStripParser.parseTokens(historyTokens)
                 val result = historyResult ?: OutcomeTextParser.parse(visionText.text)
                 if (continuation.isActive) continuation.resume(result)
             }
@@ -59,7 +59,6 @@ class ResultRecognitionEngine {
             }
     }
 
-    /** Explicit full-word parser retained for other supported screen layouts. */
     fun parseOutcomeFromText(text: String): ObservationResult = OutcomeTextParser.parse(text)
 
     fun release() {
