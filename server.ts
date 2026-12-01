@@ -87,31 +87,46 @@ function verifyAdminKey(inputKey: string | undefined): {
   if (REVOKED_ADMIN_KEYS.has(cleanKey)) {
     return { valid: false, reason: 'KEY_REVOKED' };
   }
-
   const { keyHash, requiresSetup } = getOrInitializeAdminKey();
   if (requiresSetup) {
     return { valid: false, reason: 'KEY_SETUP_REQUIRED' };
   }
-
-  const inputHash = crypto.createHash('sha256').update(cleanKey).digest('hex');
-  if (keyHash.startsWith('scrypt
+  if (keyHash.startsWith('scrypt:')) {
+    const parts = keyHash.split(':');
+    const salt = parts[1] || '';
+    const expected = parts[2] || '';
+    const actual = crypto.scryptSync(cleanKey, salt, 64).toString('hex');
+    const expectedBuffer = Buffer.from(expected, 'hex');
+    const actualBuffer = Buffer.from(actual, 'hex');
+    if (expectedBuffer.length === actualBuffer.length && crypto.timingSafeEqual(expectedBuffer, actualBuffer)) {
+      return { valid: true, reason: 'OK' };
+    }
+  } else {
+    // Legacy SHA-256 hashes remain verifiable during migration.
+    const inputHash = crypto.createHash('sha256').update(cleanKey).digest('hex');
+    const expectedBuffer = Buffer.from(keyHash, 'hex');
+    const actualBuffer = Buffer.from(inputHash, 'hex');
+    if (expectedBuffer.length === actualBuffer.length && crypto.timingSafeEqual(expectedBuffer, actualBuffer)) {
+      return { valid: true, reason: 'OK' };
+    }
+  }
+  return { valid: false, reason: 'KEY_INVALID' };
 }
 
 function rotateAdminKey(newKey: string): { success: boolean; error?: string } {
-  if (!newKey || typeof newKey !== 'string' || newKey.trim().length < 8) {
-    return { success: false, error: 'Administrator key must be at least 8 characters long.' };
+  if (!newKey || typeof newKey !== 'string' || newKey.trim().length < 12 || newKey.length > 256) {
+    return { success: false, error: 'Master Owner password must be between 12 and 256 characters.' };
   }
   const cleanKey = newKey.trim();
   if (REVOKED_ADMIN_KEYS.has(cleanKey)) {
-    return { success: false, error: 'This key has been permanently revoked and cannot be reused.' };
+    return { success: false, error: 'This password has been permanently revoked and cannot be reused.' };
   }
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(cleanKey, salt, 64).toString('hex');
-  const hash = `scrypt${salt}${derived}`;
+  const hash = ['scrypt', salt, derived].join(':');
   fs.writeFileSync(ADMIN_KEY_FILE, hash, { mode: 0o600 });
   return { success: true };
 }
-
 // Email-only owner recovery. Secrets and challenges remain server-side.
 const OWNER_RECOVERY_TTL_MS = 10 * 60 * 1000;
 const OWNER_RESET_TTL_MS = 5 * 60 * 1000;
