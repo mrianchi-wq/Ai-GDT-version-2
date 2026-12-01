@@ -351,9 +351,22 @@ assert(
   forecastSession.learningState.compositeBrierEvaluatedRounds === forecastSession.rounds.length,
   'Master ensemble Brier score evaluates every saved pre-result forecast'
 );
+const eligibleModuleForecast: RoundRecord = {
+  id: 'ELIGIBLE-MODULE-FORECAST',
+  sessionId: 'ELIGIBLE-MODULE-SESSION',
+  roundNumber: 1,
+  result: 'DRAGON',
+  timestamp: new Date().toISOString(),
+  moduleSignalsAtEntry: { MOD_01_PROBABILITY: 'DRAGON LEAN' },
+  moduleProbabilityAllocationsAtEntry: {
+    MOD_01_PROBABILITY: { dragonPct: 60, tigerPct: 30, tiePct: 10 },
+  },
+};
+const eligibleModuleLearning = recomputeLearningState([eligibleModuleForecast]);
 assert(
-  Object.values(forecastSession.learningState.modulePerformance).some((record) => record.brierEvaluatedRounds > 0),
-  'Module Brier evaluation uses saved pre-result allocations'
+  eligibleModuleLearning.modulePerformance.MOD_01_PROBABILITY.brierEvaluatedRounds === 1 &&
+    eligibleModuleLearning.modulePerformance.MOD_01_PROBABILITY.brierScore !== null,
+  'Eligible module Brier evaluation uses its saved pre-result allocation'
 );
 
 const insufficientForecast: RoundRecord = {
