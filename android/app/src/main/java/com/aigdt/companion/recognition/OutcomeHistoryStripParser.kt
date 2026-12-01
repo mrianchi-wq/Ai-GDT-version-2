@@ -26,10 +26,15 @@ object OutcomeHistoryStripParser {
         val normalized = lineText.uppercase(Locale.ROOT)
         val tokens = tokenPattern.findAll(normalized).map { it.value }.toList()
         val words = wordPattern.findAll(normalized).map { it.value }.toList()
+        if (words.isEmpty() || tokens.size < words.size * 0.8f) return null
+        return parseTokens(tokens)
+    }
 
-        if (tokens.size < 4 || words.isEmpty() || tokens.size < words.size * 0.8f) {
-            return null
-        }
+    /** Combines OCR elements already filtered and sorted by screen position. */
+    fun parseTokens(rawTokens: List<String>): ObservationResult? {
+        val tokens = rawTokens.map { it.trim().uppercase(Locale.ROOT) }
+            .filter { tokenPattern.matches(it) }
+        if (tokens.size < 4) return null
 
         val latest = when (tokens.last()) {
             "D", "DRAGON" -> Outcome.DRAGON
