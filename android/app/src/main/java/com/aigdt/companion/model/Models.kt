@@ -114,6 +114,10 @@ data class CompanionObservationState(
     val isConnectedToEngine: Boolean = false,
     val stats: CompanionSessionStats = CompanionSessionStats(),
     val learningMode: LearningModeState = LearningModeState()
+    val lastDragonCardLabel: String? = null,
+    val lastTigerCardLabel: String? = null,
+    val cardRoundsRecorded: Int = 0,
+    val cardRecognitionMessage: String = "Waiting for both cards to be recognized"
 ) {
     val isObserving: Boolean
         get() = observationStatus == ObservationStatus.OBSERVING
