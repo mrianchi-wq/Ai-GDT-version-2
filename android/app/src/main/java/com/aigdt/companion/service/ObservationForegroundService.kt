@@ -284,12 +284,16 @@ class ObservationForegroundService : LifecycleService() {
                 null to null
             } else {
                 val dragonCard = try {
-                    runCatching { cardRecognitionEngine.recognizeCardCrop(dragonCrop).card }.getOrNull()
+                    cardRecognitionEngine.recognizeCardCrop(dragonCrop).card
+                } catch (_: Exception) {
+                    null
                 } finally {
                     dragonCrop.recycle()
                 }
                 val tigerCard = try {
-                    runCatching { cardRecognitionEngine.recognizeCardCrop(tigerCrop).card }.getOrNull()
+                    cardRecognitionEngine.recognizeCardCrop(tigerCrop).card
+                } catch (_: Exception) {
+                    null
                 } finally {
                     tigerCrop.recycle()
                 }
