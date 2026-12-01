@@ -24,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -84,8 +85,18 @@ class MainActivity : ComponentActivity() {
             var selectedTab by remember { mutableStateOf("OBSERVATION") }
 
             Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = Color(0xFF070B14)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF101C30),
+                                Color(0xFF070B14),
+                                Color(0xFF0B1424)
+                            )
+                        )
+                    ),
+                color = Color.Transparent
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Header Bar
