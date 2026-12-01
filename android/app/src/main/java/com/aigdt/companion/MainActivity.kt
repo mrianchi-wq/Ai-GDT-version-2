@@ -842,14 +842,17 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = backendText,
                     onValueChange = { backendText = it },
-                    label = { Text("AI GDT Backend URL") },
+                    label = { Text("Backend origin (HTTPS, no /api path)") },
+                    placeholder = { Text("https://your-backend-domain.example") },
+                    supportingText = { Text("Use an HTTPS server origin in release builds. Local HTTP is debug-only.") },
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 OutlinedTextField(
                     value = sessionText,
                     onValueChange = { sessionText = it },
-                    label = { Text("Active Session ID") },
+                    label = { Text("Existing AI GDT Session ID") },
+                    supportingText = { Text("Enter a session already created in the AI GDT workspace.") },
                     modifier = Modifier.fillMaxWidth()
                 )
 
