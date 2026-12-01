@@ -28,7 +28,8 @@ data class ObservationResult(
     val rawText: String,
     val confidence: Float,
     val status: RecognitionStatus,
-    val timestampMs: Long = System.currentTimeMillis()
+    val timestampMs: Long = System.currentTimeMillis(),
+    val cardProfileId: String? = null
 )
 
 data class RoundRecordPayload(
