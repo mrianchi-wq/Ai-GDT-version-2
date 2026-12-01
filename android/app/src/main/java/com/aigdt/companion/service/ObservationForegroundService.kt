@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.pm.ServiceInfo
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
@@ -16,6 +17,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.aigdt.companion.BuildConfig
@@ -98,7 +100,7 @@ class ObservationForegroundService : LifecycleService() {
                     updateState { it.copy(isConnectedToEngine = apiClient.pingHealth()) }
                 }
 
-                startForeground(NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"))
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
 
                 if (resultCode != 0 && dataIntent != null) {
                     initMediaProjection(resultCode, dataIntent)
