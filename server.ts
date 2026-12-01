@@ -446,12 +446,17 @@ async function startServer() {
   });
 
   app.get('/api/auth/me', (req, res) => {
-    const user = resolveUserFromRequest(req);
-    const fullRecord = db.users[user.id];
-    res.json({
-      user,
-      token: fullRecord?.sessionToken || 'tok-public-analyst-default',
-    });
+    const authenticated = getAuthenticatedUserFromRequest(req);
+    if (authenticated?.sessionToken) {
+      authenticated.lastActiveAt = new Date().toISOString();
+      saveDatabase(db);
+      res.json({ user: toPublicUser(authenticated), token: authenticated.sessionToken });
+      return;
+    }
+
+    // Each new browser/device receives a distinct guest identity and isolated
+    // session token; there is no shared public analyst workspace.
+    res.json(createGuestSession());
   });
 
   app.post('/api/auth/login', authLoginRateLimit, (req, res) => {
@@ -504,6 +509,8 @@ async function startServer() {
       }
 
       const ownerUser = db.users['usr-owner-admin-01'];
+      // Rotate on every successful owner login so earlier sessions are revoked.
+      ownerUser.sessionToken = createSessionToken('owner');
       ownerUser.lastActiveAt = new Date().toISOString();
       if (displayName && displayName.trim()) {
         ownerUser.displayName = displayName.trim();
@@ -525,68 +532,70 @@ async function startServer() {
       return;
     }
 
-    let existing = Object.values(db.users).find(
+    const existing = Object.values(db.users).find(
       (u) => u.email.toLowerCase() === cleanEmail && u.role === 'PUBLIC_ANALYST'
     );
+    const currentUser = getAuthenticatedUserFromRequest(req);
 
-    const now = new Date().toISOString();
-    if (!existing) {
-      const newId = `usr-${Date.now().toString(36)}`;
-      const newToken = `tok-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-      existing = {
-        id: newId,
-        email: cleanEmail,
-        displayName: displayName?.trim() || cleanEmail.split('@')[0],
-        role: 'PUBLIC_ANALYST',
-        createdAt: now,
-        lastActiveAt: now,
-        sessionToken: newToken,
-      };
-      db.users[newId] = existing;
-
-      const userSeed = createSeedSession(newId);
-      userSeed.sessionId = `GDT-${Math.floor(1000 + Math.random() * 9000)}`;
-      userSeed.rounds = userSeed.rounds.map((r) => ({ ...r, sessionId: userSeed.sessionId }));
-      db.sessions[userSeed.sessionId] = userSeed;
-    } else {
-      existing.lastActiveAt = now;
-      if (displayName && displayName.trim()) {
-        existing.displayName = displayName.trim();
-      }
+    if (existing && currentUser?.id !== existing.id) {
+      res.status(409).json({
+        error: 'ACCOUNT_RECOVERY_UNAVAILABLE',
+        message: 'This email already has an analyst profile. Account recovery requires verified sign-in and is not enabled yet.',
+      });
+      return;
     }
 
-    recordAudit(existing, 'ANALYST_LOGIN', `Analyst session active for ${existing.email}`);
+    const now = new Date().toISOString();
+    const analystUser: UserProfile & { sessionToken: string } = existing || {
+      id: `usr-${crypto.randomBytes(12).toString('hex')}`,
+      email: cleanEmail,
+      displayName: displayName?.trim() || cleanEmail.split('@')[0],
+      role: 'PUBLIC_ANALYST',
+      createdAt: now,
+      lastActiveAt: now,
+      sessionToken: createSessionToken('analyst'),
+    };
+
+    analystUser.lastActiveAt = now;
+    if (displayName && displayName.trim()) {
+      analystUser.displayName = displayName.trim();
+    }
+    db.users[analystUser.id] = analystUser;
+
+    // New analyst accounts start with an empty private session, never synthetic
+    // calibration rounds that could be mistaken for real user observations.
+    if (!existing) {
+      const sessionId = `GDT-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+      const newSession: SessionData = {
+        sessionId,
+        userId: analystUser.id,
+        name: 'Primary Analytical Session',
+        createdAt: now,
+        updatedAt: now,
+        status: 'ACTIVE',
+        rounds: [],
+        analysisConfig: { ...DEFAULT_ANALYSIS_CONFIG },
+        observationState: createInitialObservationState(),
+        learningState: createInitialLearningState(),
+      };
+      db.sessions[sessionId] = newSession;
+    }
+
+    recordAudit(analystUser, existing ? 'ANALYST_PROFILE_UPDATED' : 'ANALYST_ACCOUNT_CREATED',
+      existing ? 'Analyst profile updated within its authenticated session.' : 'New analyst account created.');
     saveDatabase(db);
 
     res.json({
-      user: {
-        id: existing.id,
-        email: existing.email,
-        displayName: existing.displayName,
-        role: existing.role,
-        createdAt: existing.createdAt,
-        lastActiveAt: existing.lastActiveAt,
-      },
-      token: existing.sessionToken,
+      user: toPublicUser(analystUser),
+      token: analystUser.sessionToken,
     });
   });
 
-  app.post('/api/auth/logout-admin', (req, res) => {
-    const pub = db.users['usr-public-analyst-01'];
+  app.post('/api/auth/logout-admin', requireAuthenticatedSession, (req, res) => {
     const current = resolveUserFromRequest(req);
-    recordAudit(current, 'ROLE_DOWNGRADE', 'Exited Owner/Admin mode back to Public Analyst.');
+    recordAudit(current, 'ROLE_DOWNGRADE', 'Exited Owner/Admin mode into a fresh isolated guest workspace.');
     saveDatabase(db);
-    res.json({
-      user: {
-        id: pub.id,
-        email: pub.email,
-        displayName: pub.displayName,
-        role: pub.role,
-        createdAt: pub.createdAt,
-        lastActiveAt: pub.lastActiveAt,
-      },
-      token: pub.sessionToken,
-    });
+    res.json(createGuestSession());
   });
 
   app.get('/api/auth/admin-key-status', (_req, res) => {
@@ -649,6 +658,8 @@ async function startServer() {
       token: newSessionToken,
     });
   });
+
+  app.use('/api', requireAuthenticatedSession);
 
   app.get('/api/sessions', (req, res) => {
     const user = resolveUserFromRequest(req);
