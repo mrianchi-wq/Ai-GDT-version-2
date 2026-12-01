@@ -348,8 +348,6 @@ function recordAudit(user: UserProfile, action: string, details: string) {
 
 function resolveUserFromRequest(req: Request): UserProfile {
   const authHeader = req.headers.authorization;
-  const userIdHeader = req.headers['x-gdt-user-id'] as string | undefined;
-
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     const matched = Object.values(db.users).find((u) => u.sessionToken === token);
@@ -366,32 +364,8 @@ function resolveUserFromRequest(req: Request): UserProfile {
     }
   }
 
-  if (userIdHeader && db.users[userIdHeader]) {
-    const u = db.users[userIdHeader];
-    if (u.role === 'OWNER_ADMIN') {
-      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-      if (token !== u.sessionToken) {
-        const fallback = db.users['usr-public-analyst-01'];
-        return {
-          id: fallback.id,
-          email: fallback.email,
-          displayName: fallback.displayName,
-          role: 'PUBLIC_ANALYST',
-          createdAt: fallback.createdAt,
-          lastActiveAt: fallback.lastActiveAt,
-        };
-      }
-    }
-    return {
-      id: u.id,
-      email: u.email,
-      displayName: u.displayName,
-      role: u.role,
-      createdAt: u.createdAt,
-      lastActiveAt: u.lastActiveAt,
-    };
-  }
-
+  // Never trust a client-supplied user ID as proof of identity.
+  // Requests without a recognized bearer token receive only the limited public fallback identity.
   const def = db.users['usr-public-analyst-01'];
   return {
     id: def.id,
