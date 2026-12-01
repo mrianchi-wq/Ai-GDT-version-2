@@ -1,11 +1,13 @@
 package com.aigdt.companion
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -44,6 +46,20 @@ class MainActivity : ComponentActivity() {
     private val apiClient = AiGdtDataEngineClient()
     private var pendingOverlayPermission = false
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchScreenCapture()
+        } else {
+            Toast.makeText(
+                this,
+                "Notification permission is required so active screen observation remains clearly visible.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     private val mediaProjectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -80,7 +96,11 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxSize(),
                 color = Color(0xFF070B14)
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                ) {
                     // Header Bar
                     CompanionTopBar(
                         observationStatus = state.observationStatus,
@@ -263,6 +283,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startObservationWorkflow() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        launchScreenCapture()
+    }
+
+    private fun launchScreenCapture() {
         val captureIntent = projectionManager.createScreenCaptureIntent()
         mediaProjectionLauncher.launch(captureIntent)
     }
