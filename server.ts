@@ -52,6 +52,13 @@ const REVOKED_ADMIN_KEYS = new Set<string>([
 
 const ADMIN_KEY_FILE = path.join(DATA_DIR, '.admin_key');
 
+function persistAdminKeyHash(hash: string): void {
+  const tempFile = ADMIN_KEY_FILE + '.tmp';
+  fs.writeFileSync(tempFile, hash, { mode: 0o600 });
+  fs.renameSync(tempFile, ADMIN_KEY_FILE);
+  fs.chmodSync(ADMIN_KEY_FILE, 0o600);
+}
+
 function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } {
   try {
     if (fs.existsSync(ADMIN_KEY_FILE)) {
@@ -68,7 +75,7 @@ function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } 
   if (envKey && envKey.length >= 12 && !REVOKED_ADMIN_KEYS.has(envKey)) {
     const hash = crypto.createHash('sha256').update(envKey).digest('hex');
     try {
-      fs.writeFileSync(ADMIN_KEY_FILE, hash, { mode: 0o600 });
+      persistAdminKeyHash(hash);
     } catch {
       // ignore
     }
@@ -126,7 +133,7 @@ function rotateAdminKey(newKey: string): { success: boolean; error?: string } {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(cleanKey, salt, 64).toString('hex');
   const hash = ['scrypt', salt, derived].join(':');
-  fs.writeFileSync(ADMIN_KEY_FILE, hash, { mode: 0o600 });
+  persistAdminKeyHash(hash);
   return { success: true };
 }
 // Email-only owner recovery. Secrets and challenges remain server-side.
