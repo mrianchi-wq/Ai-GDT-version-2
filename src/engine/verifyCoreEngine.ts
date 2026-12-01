@@ -341,11 +341,36 @@ assert(
 const forecastSession = createMockSession('FORECAST-01', ['DRAGON', 'TIGER', 'TIE', 'DRAGON']);
 assert(
   forecastSession.rounds.every((round) => !!round.moduleProbabilityAllocationsAtEntry),
-  'Each new round stores model allocations from before its outcome was recorded'
+  'Each new round stores module allocations from before its outcome was recorded'
+);
+assert(
+  forecastSession.rounds.every((round) => !!round.compositeProbabilityAllocationAtEntry),
+  'Each new round stores the master ensemble allocation from before its outcome'
+);
+assert(
+  forecastSession.learningState.compositeBrierEvaluatedRounds === forecastSession.rounds.length,
+  'Master ensemble Brier score evaluates every saved pre-result forecast'
 );
 assert(
   Object.values(forecastSession.learningState.modulePerformance).some((record) => record.brierEvaluatedRounds > 0),
-  'Brier evaluation uses saved pre-result allocations'
+  'Module Brier evaluation uses saved pre-result allocations'
+);
+
+const insufficientForecast: RoundRecord = {
+  id: 'INSUFFICIENT-FORECAST',
+  sessionId: 'INSUFFICIENT-SESSION',
+  roundNumber: 1,
+  result: 'TIGER',
+  timestamp: new Date().toISOString(),
+  moduleSignalsAtEntry: { MOD_01_PROBABILITY: 'INSUFFICIENT DATA' },
+  moduleProbabilityAllocationsAtEntry: {
+    MOD_01_PROBABILITY: { dragonPct: 46.3, tigerPct: 46.3, tiePct: 7.4 },
+  },
+};
+const insufficientLearning = recomputeLearningState([insufficientForecast]);
+assert(
+  insufficientLearning.modulePerformance.MOD_01_PROBABILITY.brierScore === null,
+  'Insufficient modules are not scored using placeholder baseline allocations'
 );
 
 // ---------------------------------------------------------------------------
