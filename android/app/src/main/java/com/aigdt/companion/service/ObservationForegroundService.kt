@@ -94,6 +94,9 @@ class ObservationForegroundService : LifecycleService() {
 
                 apiClient.updateBaseUrl(backendUrl)
                 updateState { it.copy(activeSessionId = sessionId, backendUrl = backendUrl) }
+                lifecycleScope.launch {
+                    updateState { it.copy(isConnectedToEngine = apiClient.pingHealth()) }
+                }
 
                 startForeground(NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"))
 
@@ -276,13 +279,14 @@ class ObservationForegroundService : LifecycleService() {
 
         // Send to AI GDT Backend Engine
         lifecycleScope.launch {
-            apiClient.recordRound(
+            val synced = apiClient.recordRound(
                 sessionId = currentState.activeSessionId,
                 outcome = outcome,
                 source = RecordSource.OBSERVED,
                 recognitionStatus = RecognitionStatus.CONFIRMED,
                 confidence = confidence
             )
+            updateState { it.copy(isConnectedToEngine = synced) }
         }
     }
 
