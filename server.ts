@@ -77,6 +77,12 @@ function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } 
   return { keyHash: '', requiresSetup: true };
 }
 
+function constantTimeEquals(leftValue: string, rightValue: string): boolean {
+  const left = Buffer.from(leftValue, 'utf8');
+  const right = Buffer.from(rightValue, 'utf8');
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
 function verifyAdminKey(inputKey: string | undefined): {
   valid: boolean;
   reason: 'OK' | 'KEY_REQUIRED' | 'KEY_REVOKED' | 'KEY_SETUP_REQUIRED' | 'KEY_INVALID';
@@ -95,15 +101,15 @@ function verifyAdminKey(inputKey: string | undefined): {
   }
 
   const inputHash = crypto.createHash('sha256').update(cleanKey).digest('hex');
-  if (inputHash === keyHash) {
+  if (constantTimeEquals(inputHash, keyHash)) {
     return { valid: true, reason: 'OK' };
   }
   return { valid: false, reason: 'KEY_INVALID' };
 }
 
 function rotateAdminKey(newKey: string): { success: boolean; error?: string } {
-  if (!newKey || typeof newKey !== 'string' || newKey.trim().length < 8) {
-    return { success: false, error: 'Administrator key must be at least 8 characters long.' };
+  if (!newKey || typeof newKey !== 'string' || newKey.trim().length < 16) {
+    return { success: false, error: 'Administrator key must be at least 16 characters long.' };
   }
   const cleanKey = newKey.trim();
   if (REVOKED_ADMIN_KEYS.has(cleanKey)) {
@@ -527,17 +533,26 @@ async function startServer() {
   });
 
   app.post('/api/auth/setup-admin-key', (req, res) => {
-    const { email, newAdminKey } = req.body as { email?: string; newAdminKey?: string };
+    const { email, newAdminKey, setupToken } = req.body as {
+      email?: string;
+      newAdminKey?: string;
+      setupToken?: string;
+    };
     const cleanEmail = email?.trim().toLowerCase() || '';
     const isOwner = isAuthorizedOwnerEmail(cleanEmail);
     const { requiresSetup } = getOrInitializeAdminKey();
     const currentUser = resolveUserFromRequest(req);
     const isAlreadyOwner = currentUser.role === 'OWNER_ADMIN';
+    const configuredSetupToken = process.env.AI_GDT_ADMIN_SETUP_TOKEN?.trim() || '';
+    const hasValidBootstrapToken =
+      configuredSetupToken.length > 0 &&
+      typeof setupToken === 'string' &&
+      constantTimeEquals(setupToken, configuredSetupToken);
 
-    if (!isAlreadyOwner && (!isOwner || !requiresSetup)) {
+    if (!isAlreadyOwner && (!isOwner || !requiresSetup || !hasValidBootstrapToken)) {
       res.status(403).json({
         error: 'ACCESS_DENIED',
-        message: 'Only the authorized owner can establish or rotate the administrator access key.',
+        message: 'First-time Owner/Admin setup requires the authorized owner email and the one-time deployment bootstrap token.',
       });
       return;
     }
