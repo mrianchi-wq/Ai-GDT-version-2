@@ -139,12 +139,12 @@ function createDownloadTicket(userId: string): string {
   return ticketId;
 }
 
-function consumeDownloadTicket(ticketId: string): boolean {
+function consumeDownloadTicket(ticketId: string, userId: string): boolean {
   if (!ticketId) return false;
   const ticket = activeDownloadTickets.get(ticketId);
   if (!ticket) return false;
   activeDownloadTickets.delete(ticketId);
-  return ticket.expiresAt > Date.now();
+  return ticket.expiresAt > Date.now() && ticket.userId === userId;
 }
 
 interface AuditLogEntry {
@@ -1075,7 +1075,7 @@ async function startServer() {
   app.get('/api/admin/backup/download', (req, res) => {
     const user = resolveUserFromRequest(req);
     const ticketId = (req.query.ticket as string) || '';
-    const hasValidTicket = ticketId ? consumeDownloadTicket(ticketId) : false;
+    const hasValidTicket = ticketId ? consumeDownloadTicket(ticketId, user.id) : false;
     const isOwner = user.role === 'OWNER_ADMIN';
 
     // Strictly deny unauthenticated access or access with revoked keys
