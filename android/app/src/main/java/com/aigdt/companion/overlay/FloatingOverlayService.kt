@@ -17,6 +17,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.aigdt.companion.R
+import com.aigdt.companion.model.AnalysisStatus
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
@@ -309,30 +310,65 @@ class FloatingOverlayService : Service() {
                         Outcome.TIE to eEst
                     ).maxByOrNull { it.second }
 
-                    estimateHeader.text = if (state.learningMode.isEnabled) {
-                        "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
-                    } else if (hasExperimentalEstimate) {
-                        "EXPERIMENTAL LEADER (UNCERTAIN)"
-                    } else {
-                        "HISTORICAL LEADER (NOT A PREDICTION)"
-                    }
-
-                    if (rounds < 5 || leader == null) {
-                        estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
-                        estimateText.setTextColor(0xFF94A3B8.toInt())
-                        estimateDisclaimer.text = "Collect verified rounds. No reliable directional edge is established."
-                    } else {
-                        val label = when (leader.first) {
-                            Outcome.DRAGON -> "DRAGON"
-                            Outcome.TIGER -> "TIGER"
-                            Outcome.TIE -> "TIE"
+                    when (state.analysisStatus) {
+                        AnalysisStatus.THINKING -> {
+                            estimateHeader.text = "THINKING..."
+                            estimateText.text = "Analysing Dragon · Tiger · Tie"
+                            estimateText.setTextColor(0xFF38BDF8.toInt())
+                            estimateDisclaimer.text = "Comparing all 10 analytical modules and calculating the strongest model share."
                         }
-                        estimateText.text = "$label · ${leader.second.toInt()}%"
-                        estimateText.setTextColor(0xFF38BDF8.toInt())
-                        estimateDisclaimer.text = if (hasExperimentalEstimate) {
-                            "Experimental estimate; not yet proven calibrated against verified outcomes."
-                        } else {
-                            "Historical outcome share only; not a prediction or calibrated probability."
+                        AnalysisStatus.DELAYED -> {
+                            estimateHeader.text = "ANALYSIS DELAYED"
+                            estimateText.text = "NO FRESH CANDIDATE"
+                            estimateText.setTextColor(0xFF94A3B8.toInt())
+                            estimateDisclaimer.text = state.analysisDisclaimer
+                        }
+                        AnalysisStatus.READY_WAITING_FOR_TIMING -> {
+                            estimateHeader.text = if (state.learningMode.isEnabled) {
+                                "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
+                            } else {
+                                "ANALYSIS READY · WAITING FOR TIMING"
+                            }
+                            if (rounds < 5 || leader == null) {
+                                estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
+                                estimateText.setTextColor(0xFF94A3B8.toInt())
+                            } else {
+                                val label = when (leader.first) {
+                                    Outcome.DRAGON -> "DRAGON"
+                                    Outcome.TIGER -> "TIGER"
+                                    Outcome.TIE -> "TIE"
+                                }
+                                estimateText.text = "$label · ${leader.second.toInt()}%"
+                                estimateText.setTextColor(0xFF38BDF8.toInt())
+                            }
+                            estimateDisclaimer.text = state.analysisDisclaimer
+                        }
+                        AnalysisStatus.WAITING_FOR_DATA -> {
+                            estimateHeader.text = if (state.learningMode.isEnabled) {
+                                "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
+                            } else if (hasExperimentalEstimate) {
+                                "EXPERIMENTAL LEADER (UNCERTAIN)"
+                            } else {
+                                "HISTORICAL LEADER (NOT A PREDICTION)"
+                            }
+                            if (rounds < 5 || leader == null) {
+                                estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
+                                estimateText.setTextColor(0xFF94A3B8.toInt())
+                                estimateDisclaimer.text = "Collect verified rounds. No reliable directional edge is established."
+                            } else {
+                                val label = when (leader.first) {
+                                    Outcome.DRAGON -> "DRAGON"
+                                    Outcome.TIGER -> "TIGER"
+                                    Outcome.TIE -> "TIE"
+                                }
+                                estimateText.text = "$label · ${leader.second.toInt()}%"
+                                estimateText.setTextColor(0xFF38BDF8.toInt())
+                                estimateDisclaimer.text = if (hasExperimentalEstimate) {
+                                    "Experimental model share; not a calibrated event probability."
+                                } else {
+                                    "Historical outcome share only; not a prediction or calibrated probability."
+                                }
+                            }
                         }
                     }
 
