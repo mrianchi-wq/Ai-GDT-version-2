@@ -55,7 +55,7 @@ New browser/device sessions receive isolated guest workspaces. Analyst email pro
 
 ## Environment configuration
 
-Copy `.env.example` to `.env` for local development and configure secrets only in the deployment secret manager. Do not commit `.env`, owner keys, bootstrap tokens, signing keys, or database credentials. First-time Owner/Admin setup requires `AI_GDT_ADMIN_SETUP_TOKEN` to be configured in the server environment.
+Copy `.env.example` to `.env` for local development and configure secrets only in the deployment secret manager. The current JSON database is local/single-instance development storage only; configure a durable shared database before public launch. Do not commit `.env`, owner keys, bootstrap tokens, signing keys, or database credentials. First-time Owner/Admin setup requires `AI_GDT_ADMIN_SETUP_TOKEN` to be configured in the server environment.
 
 ## Release status
 
