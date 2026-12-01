@@ -8,22 +8,18 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
  * On-Device Optical & Vision Recognition Module
  * Strictly processes only the provided Bitmap from visible screen observation.
  * Never accesses background memory or hidden game data.
- * If confidence is below threshold or ambiguous, outputs INSUFFICIENT_DATA.
+ * Ambiguous or missing labels produce INSUFFICIENT_DATA. ML Kit's text result
+ * path does not provide a calibrated probability for the recognized outcome.
  */
 class ResultRecognitionEngine {
 
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-
-    companion object {
-        private const val MIN_CONFIDENCE_THRESHOLD = 0.72f
-    }
 
     /**
      * Process an input Bitmap asynchronously using Google ML Kit on-device OCR.
@@ -33,12 +29,11 @@ class ResultRecognitionEngine {
 
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
-                val text = visionText.text.uppercase(Locale.ROOT)
-                val result = parseOutcomeFromText(text)
-                continuation.resume(result)
+                val result = parseOutcomeFromText(visionText.text)
+                if (continuation.isActive) continuation.resume(result)
             }
             .addOnFailureListener { exception ->
-                continuation.resume(
+                if (continuation.isActive) continuation.resume(
                     ObservationResult(
                         outcome = null,
                         rawText = exception.localizedMessage ?: "OCR processing failed",
