@@ -57,6 +57,9 @@ jobs:
   codeql:
     name: Static application security analysis
     runs-on: ubuntu-latest
+    env:
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
     permissions:
       actions: read
       contents: read
