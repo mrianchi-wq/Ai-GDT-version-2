@@ -71,6 +71,18 @@ jobs:
           api-level: 35
           arch: x86_64
           script: cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest
+      - name: Install ClamAV scanner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav clamav-freshclam
+      - name: Refresh malware signatures
+        run: |
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+      - name: Scan tracked source files and generated Android APK
+        run: |
+          git ls-files -z | xargs -0 clamscan --infected --no-summary
+          clamscan --infected --no-summary android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
