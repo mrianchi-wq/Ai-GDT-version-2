@@ -597,7 +597,15 @@ async function startServer() {
   app.post('/api/auth/logout-admin', (req, res) => {
     const pub = db.users['usr-public-analyst-01'];
     const current = resolveUserFromRequest(req);
-    recordAudit(current, 'ROLE_DOWNGRADE', 'Exited Owner/Admin mode back to Public Analyst.');
+    if (current.role === 'OWNER_ADMIN') {
+      // Locking the console must revoke the bearer token, not merely switch the UI role.
+      const ownerRecord = db.users['usr-owner-admin-01'];
+      ownerRecord.sessionToken = 'tok-owner-' + crypto.randomBytes(32).toString('hex');
+      ownerRecord.lastActiveAt = new Date().toISOString();
+      recordAudit(current, 'OWNER_ADMIN_LOGOUT', 'Locked Owner/Admin console and revoked the previous owner session token.');
+    } else {
+      recordAudit(current, 'ROLE_DOWNGRADE', 'Exited Owner/Admin mode back to Public Analyst.');
+    }
     saveDatabase(db);
     res.json({
       user: {
