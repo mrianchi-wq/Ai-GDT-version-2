@@ -26,6 +26,17 @@ class ResultRecognitionEngine {
 
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
+                if (!DragonTigerScreenClassifier.isSupportedGameScreen(visionText.text)) {
+                    val unrecognized = ObservationResult(
+                        outcome = null,
+                        rawText = "GAME_NOT_RECOGNIZED",
+                        confidence = 0f,
+                        status = RecognitionStatus.INSUFFICIENT_DATA
+                    )
+                    if (continuation.isActive) continuation.resume(unrecognized)
+                    return@addOnSuccessListener
+                }
+
                 val historyTokens = visionText.textBlocks
                     .flatMap { it.lines }
                     .flatMap { line -> line.elements }
