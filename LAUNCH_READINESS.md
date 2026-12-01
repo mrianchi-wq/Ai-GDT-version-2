@@ -9,6 +9,7 @@ This checklist is the release gate for the web application and Android companion
 - [x] Added JVM unit tests for Dragon, Tiger, Tie/Draw, ambiguous labels, false-positive fragments, and CJK labels.
 - [x] Changed automatic OCR de-duplication so a persistent result on screen cannot be counted again every four seconds. Consecutive identical results require manual confirmation because OCR alone cannot identify a round boundary.
 - [x] Added GitHub Actions checks for web tests/build and Android debug build/unit tests.
+- [x] Added an executable backend smoke test for guest isolation, session ownership, spoofed identity headers, unauthenticated API rejection, and first-owner bootstrap protection; CI runs it after the production web build.
 - [x] Repaired the POSIX and Windows Gradle launcher invocation to call `org.gradle.wrapper.GradleWrapperMain` from the wrapper classpath.
 
 ## Release blockers — must be closed before public launch
