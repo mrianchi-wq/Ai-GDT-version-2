@@ -610,7 +610,7 @@ async function startServer() {
     }
 
     const now = new Date().toISOString();
-    const analystUser: UserProfile & { sessionToken: string } = existing
+    const analystUser: StoredUser = existing
       ? { ...existing, sessionToken: existing.sessionToken || createSessionToken('analyst'), sessionTokenIssuedAt: existing.sessionTokenIssuedAt || Date.now() }
       : {
           id: `usr-${crypto.randomBytes(12).toString('hex')}`,
