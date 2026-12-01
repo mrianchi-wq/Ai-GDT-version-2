@@ -77,9 +77,9 @@ const NAV_ITEMS: Array<{
   { id: 'SEQUENCES', label: 'Sequences', shortLabel: 'Sequences', icon: GitCommitHorizontal },
   { id: 'HISTORY', label: 'History', shortLabel: 'History', icon: History },
   { id: 'LEARNING', label: 'Learning', shortLabel: 'Learning', icon: BrainCircuit },
-  { id: 'ANDROID_COMPANION', label: 'Android Companion', shortLabel: 'Android', icon: Smartphone },
   { id: 'SETTINGS', label: 'Settings', shortLabel: 'Settings', icon: Settings },
   { id: 'ACCOUNT', label: 'Account', shortLabel: 'Account', icon: User },
+  { id: 'ANDROID_COMPANION', label: 'Overlay & Modes', shortLabel: 'Overlay', icon: Smartphone },
   { id: 'ADMIN', label: 'Owner/Admin', shortLabel: 'Admin', icon: Shield },
 ];
 
@@ -98,6 +98,9 @@ export default function App() {
     mode: 'IMPORT' | 'EXPORT';
   }>({ isOpen: false, mode: 'IMPORT' });
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => item.id !== 'ADMIN' || user?.role === 'OWNER_ADMIN'
+  );
 
   const loadWorkspace = useCallback(async () => {
     setIsLoading(true);
@@ -290,7 +293,7 @@ export default function App() {
     <div className="relative isolate min-h-screen bg-transparent text-slate-100 flex flex-col pb-20 md:pb-10">
       <RotatingBackground />
       {/* Top Bar Contract: 3 Zones (Brand Wordmark — Primary Nav Links — Primary Action) */}
-      <header className="sticky top-0 z-30 h-14 border-b border-slate-800/90 bg-[#070B14]/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between">
+      <header className="sticky top-0 z-30 h-14 border-b border-slate-800/90 bg-[#070B14]/55 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between">
         <a
           href="#dashboard"
           onClick={(e) => {
@@ -303,7 +306,7 @@ export default function App() {
         </a>
 
         <nav className="hidden md:flex items-center gap-5 text-xs font-medium text-slate-300">
-          {NAV_ITEMS.slice(0, 5).map((item) => (
+          {visibleNavItems.slice(0, 5).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -339,10 +342,10 @@ export default function App() {
       </header>
 
       {/* Desktop Secondary Workspace Switcher (Areas 1–10) */}
-      <div className="hidden md:block border-b border-slate-800/60 bg-[#0B1120]/70 px-6 py-2">
+      <div className="hidden md:block border-b border-slate-800/60 bg-[#0B1120]/45 px-6 py-2">
         <div className="max-w-7xl mx-auto flex items-center justify-between text-xs">
           <div className="flex items-center gap-1">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isAct = activeTab === item.id;
               return (
@@ -479,6 +482,7 @@ export default function App() {
             user={user}
             sessionsList={sessionsList}
             onUserUpdated={(u) => setUser(u)}
+            onOpenOwnerAccess={() => setActiveTab('ADMIN')}
           />
         )}
 
@@ -498,8 +502,8 @@ export default function App() {
       </footer>
 
       {/* Mobile Fixed Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#070B14]/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-5 items-center">
-        {NAV_ITEMS.slice(0, 4).map((item) => {
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#070B14]/65 backdrop-blur-md border-t border-slate-800 grid grid-cols-5 items-center">
+        {visibleNavItems.slice(0, 4).map((item) => {
           const Icon = item.icon;
           const isAct = activeTab === item.id;
           return (
@@ -526,7 +530,7 @@ export default function App() {
           type="button"
           onClick={() => setMobileSheetOpen(true)}
           className={`min-h-[44px] flex flex-col items-center justify-center ${
-            NAV_ITEMS.slice(4).some((i) => i.id === activeTab)
+            visibleNavItems.slice(4).some((i) => i.id === activeTab)
               ? 'text-amber-400'
               : 'text-slate-400 hover:text-slate-200'
           }`}
@@ -538,12 +542,12 @@ export default function App() {
 
       {/* Mobile Bottom Sheet Drawer */}
       {mobileSheetOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex flex-col justify-end md:hidden">
-          <div className="rounded-t-3xl border-t border-slate-800 bg-[#0B1120] p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex flex-col justify-end md:hidden">
+          <div className="rounded-t-3xl border-t border-slate-800 bg-[#0B1120]/90 backdrop-blur-xl p-5 space-y-4">
             <div className="w-10 h-1.5 bg-slate-700 rounded-full mx-auto" />
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-white font-display">
-                AI GDT Laboratory Areas (10)
+                AI GDT Workspace Areas
               </span>
               <button
                 type="button"
@@ -555,7 +559,7 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              {NAV_ITEMS.map((item) => {
+              {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const isAct = activeTab === item.id;
                 return (
