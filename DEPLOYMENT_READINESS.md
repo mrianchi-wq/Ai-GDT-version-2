@@ -17,6 +17,8 @@ The current backend persists users, sessions, and audit events in a local JSON f
 
 Email recovery currently holds one-time challenges and reset tickets in process memory. It requires a single server process for the complete request/verify/reset sequence. For a scaled or serverless deployment, move challenge state and rate limits to a shared TTL store before enabling production recovery.
 
+The public analyst login still accepts an email address without proving mailbox ownership, and unauthenticated requests can resolve to the shared default analyst identity. Do not expose the web app to public multi-user traffic until analyst email verification (or another real authentication method) is implemented and every private data route requires a valid bearer session.
+
 The native Android companion currently uses its configured session ID and does not yet perform independent device/account authentication against the API. Do not distribute it to multiple users against a shared production backend until device/user authentication and per-user session provisioning are completed.
 
 A signed release keystore and production backend URL are owner-controlled setup items. Do not store signing keys, passwords, API keys, or database credentials in Git or chat.
