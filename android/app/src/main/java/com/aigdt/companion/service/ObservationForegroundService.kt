@@ -97,7 +97,8 @@ class ObservationForegroundService : LifecycleService() {
                 apiClient.updateBaseUrl(backendUrl)
                 updateState { it.copy(activeSessionId = sessionId, backendUrl = backendUrl) }
                 lifecycleScope.launch {
-                    updateState { it.copy(isConnectedToEngine = apiClient.pingHealth()) }
+                    val connected = apiClient.pingHealth()
+                    updateState { it.copy(isConnectedToEngine = connected) }
                 }
 
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
