@@ -170,8 +170,15 @@ export async function fetchInitialWorkspace(): Promise<{
   try {
     // Establish or refresh the private guest/account session first. The
     // returned bearer token is required for all subsequent workspace requests.
-    const authRes = await apiRequest<{ user: UserProfile; token: string }>('/api/auth/me');
-    saveStoredAuth(authRes.user, authRes.token);
+    const existingToken = getStoredToken();
+    const authRes = await apiRequest<{ user: UserProfile; token?: string }>('/api/auth/me');
+    // A valid session is no longer echoed by the server; reuse the bearer token
+    // already held by this browser. A new/expired session receives a fresh token.
+    const activeToken = authRes.token || existingToken;
+    if (!activeToken) {
+      throw new Error('The server did not provide an authenticated session token.');
+    }
+    saveStoredAuth(authRes.user, activeToken);
 
     const sessionsRes = await apiRequest<{ sessions: SessionData[] }>('/api/sessions');
     let sessions = sessionsRes.sessions;
