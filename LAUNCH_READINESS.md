@@ -16,8 +16,8 @@ This checklist is the release gate for the web application and Android companion
 ### P0 — Authentication and account isolation
 
 - [x] Removed `x-gdt-user-id` as an identity fallback. Server identity is now resolved from a valid bearer session; invalid/missing tokens fall back only to the public analyst role.
-- [ ] Email-only analyst login does not prove control of the email address. Add verified sign-in (for example, an established identity provider or verified email flow) before storing private user sessions.
-- [ ] The initial database seed contains shared/default analyst identity behavior. Replace shared guest identity with isolated guest sessions or require sign-in.
+- [ ] Email-only analyst profile creation still does not prove control of the email address. Existing analyst profiles cannot be claimed by email alone, but add verified sign-in (for example, an established identity provider or verified email flow) before enabling cross-device account recovery.
+- [x] New browser/device sessions now receive unique guest identities and private empty workspaces; the shared default analyst identity is no longer used for new guest workspaces.
 - [x] Removed fixed seeded session tokens, added a one-time auth-version migration that rotates committed seed tokens, and now generate cryptographically random session tokens.
 - [x] First-time owner-key setup now requires the authorized owner email plus `AI_GDT_ADMIN_SETUP_TOKEN` from deployment secrets.
 - [x] Added in-memory rate limits to login and first-time owner-key setup endpoints.\n- [ ] Add persistent lockout/backoff, session expiry, and session revocation.
