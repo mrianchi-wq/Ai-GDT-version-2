@@ -184,12 +184,14 @@ interface AccountViewProps {
   user: UserProfile;
   sessionsList: SessionData[];
   onUserUpdated: (user: UserProfile) => void;
+  onOpenOwnerAccess: () => void;
 }
 
 export const AccountView: React.FC<AccountViewProps> = ({
   user,
   sessionsList,
   onUserUpdated,
+  onOpenOwnerAccess,
 }) => {
   const [email, setEmail] = useState(user.email);
   const [displayName, setDisplayName] = useState(user.displayName);
@@ -302,6 +304,18 @@ export const AccountView: React.FC<AccountViewProps> = ({
           </button>
         </form>
       </div>
+
+      {user.role !== 'OWNER_ADMIN' && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onOpenOwnerAccess}
+            className="min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-700/70 bg-slate-950/35 text-slate-400 hover:text-slate-200 hover:border-slate-500 text-xs transition-colors"
+          >
+            Private owner sign-in
+          </button>
+        </div>
+      )}
     </div>
   );
 };
