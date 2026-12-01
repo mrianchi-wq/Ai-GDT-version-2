@@ -99,9 +99,12 @@ class FloatingOverlayService : Service() {
             } catch (error: IllegalStateException) {
                 stopSelf(startId)
                 return START_NOT_STICKY
+            } catch (error: RuntimeException) {
+                stopSelf(startId)
+                return START_NOT_STICKY
             }
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun createNotificationChannel() {
