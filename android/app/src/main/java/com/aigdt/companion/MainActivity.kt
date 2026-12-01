@@ -87,6 +87,28 @@ class MainActivity : ComponentActivity() {
                     ObservationForegroundService.updateState { it.copy(activeSessionId = backendSessionId) }
                 }
             }
+
+            LaunchedEffect(Unit) {
+                val updatePreferences = getSharedPreferences("ai_gdt_update_preferences", Context.MODE_PRIVATE)
+                val now = System.currentTimeMillis()
+                val lastCheck = updatePreferences.getLong("last_startup_check_ms", 0L)
+                if (now - lastCheck >= 12L * 60L * 60L * 1000L) {
+                    updatePreferences.edit().putLong("last_startup_check_ms", now).apply()
+                    val channel = if (updatePreferences.getBoolean("beta_opt_in", false)) {
+                        UpdateChannel.BETA
+                    } else {
+                        UpdateChannel.STABLE
+                    }
+                    val updateResult = AppUpdateManager(applicationContext).checkForUpdate(channel)
+                    if (updateResult is UpdateCheckResult.Available) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "AI GDT ${updateResult.update.versionName} is available. Open Updates to install.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
             var selectedTab by remember { mutableStateOf("OBSERVATION") }
 
             Surface(
