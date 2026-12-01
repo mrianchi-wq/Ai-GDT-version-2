@@ -323,36 +323,56 @@ function recordAudit(user: UserProfile, action: string, details: string) {
   }
 }
 
-function resolveUserFromRequest(req: Request): UserProfile {
+function getAuthenticatedUserFromRequest(
+  req: Request
+): (UserProfile & { passwordHash?: string; sessionToken?: string }) | null {
   const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+  return Object.values(db.users).find((user) => user.sessionToken === token) || null;
+}
 
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim();
-    const matched = Object.values(db.users).find((u) => u.sessionToken === token);
-    if (matched) {
-      matched.lastActiveAt = new Date().toISOString();
-      return {
-        id: matched.id,
-        email: matched.email,
-        displayName: matched.displayName,
-        role: matched.role,
-        createdAt: matched.createdAt,
-        lastActiveAt: matched.lastActiveAt,
-      };
-    }
+function toPublicUser(user: UserProfile): UserProfile {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    role: user.role,
+    createdAt: user.createdAt,
+    lastActiveAt: user.lastActiveAt,
+  };
+}
+
+function createGuestSession(): { user: UserProfile; token: string } {
+  const now = new Date().toISOString();
+  const id = `usr-guest-${crypto.randomBytes(12).toString('hex')}`;
+  const token = createSessionToken('analyst');
+  const guest: UserProfile & { sessionToken: string } = {
+    id,
+    email: `guest-${id}@aigdt.local`,
+    displayName: 'Guest Analyst',
+    role: 'PUBLIC_ANALYST',
+    createdAt: now,
+    lastActiveAt: now,
+    sessionToken: token,
+  };
+  db.users[id] = guest;
+  recordAudit(guest, 'GUEST_SESSION_CREATED', 'Isolated guest workspace created.');
+  saveDatabase(db);
+  return { user: toPublicUser(guest), token };
+}
+
+function resolveUserFromRequest(req: Request): UserProfile {
+  const matched = getAuthenticatedUserFromRequest(req);
+  if (matched) {
+    matched.lastActiveAt = new Date().toISOString();
+    return toPublicUser(matched);
   }
 
-  // Never trust a caller-supplied user ID as authentication. Invalid or missing
-  // bearer tokens receive only the public analyst identity.
+  // Never trust a caller-supplied user ID as authentication.
   const fallback = db.users['usr-public-analyst-01'];
-  return {
-    id: fallback.id,
-    email: fallback.email,
-    displayName: fallback.displayName,
-    role: 'PUBLIC_ANALYST',
-    createdAt: fallback.createdAt,
-    lastActiveAt: fallback.lastActiveAt,
-  };
+  return toPublicUser(fallback);
 }
 
 function createRateLimiter(maxAttempts: number, windowMs: number) {
@@ -381,6 +401,18 @@ function createRateLimiter(maxAttempts: number, windowMs: number) {
     }
     next();
   };
+}
+
+function requireAuthenticatedSession(req: Request, res: Response, next: NextFunction) {
+  const user = getAuthenticatedUserFromRequest(req);
+  if (!user) {
+    res.status(401).json({
+      error: 'AUTHENTICATION_REQUIRED',
+      message: 'A valid session is required. Reload the app to start a private guest workspace.',
+    });
+    return;
+  }
+  next();
 }
 
 const authLoginRateLimit = createRateLimiter(20, 15 * 60 * 1000);
