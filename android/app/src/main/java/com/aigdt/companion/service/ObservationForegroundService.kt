@@ -87,7 +87,16 @@ class ObservationForegroundService : LifecycleService() {
                 val backendUrl = intent.getStringExtra(EXTRA_BACKEND_URL) ?: "http://10.0.2.2:3000"
 
                 apiClient.updateBaseUrl(backendUrl)
-                updateState { it.copy(activeSessionId = sessionId, backendUrl = backendUrl) }
+                updateState {
+                    it.copy(
+                        activeSessionId = sessionId,
+                        backendUrl = backendUrl,
+                        lastDetectedOutcome = null,
+                        lastAutoRecordedOutcome = null,
+                        lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
+                        lastDetectionTimestampMs = 0L
+                    )
+                }
 
                 startForeground(NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"))
 
