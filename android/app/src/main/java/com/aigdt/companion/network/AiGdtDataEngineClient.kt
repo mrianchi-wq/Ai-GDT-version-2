@@ -30,7 +30,7 @@ class AiGdtDataEngineClient(
     private var baseUrl: String = "http://10.0.2.2:3000"
 ) {
     private val appContext = context.applicationContext
-    private val preferences = appContext.getSharedPreferences("ai_gdt_backend_auth", Context.MODE_PRIVATE)
+    private val secureTokenStore = SecureTokenStore(appContext)
     private val client = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -44,10 +44,7 @@ class AiGdtDataEngineClient(
     fun updateBaseUrl(url: String) {
         val normalized = url.trimEnd('/')
         if (normalized != baseUrl) {
-            preferences.edit()
-                .remove(KEY_TOKEN)
-                .remove(KEY_SESSION_ID)
-                .apply()
+            secureTokenStore.clearAll()
         }
         baseUrl = normalized
     }
@@ -66,10 +63,8 @@ class AiGdtDataEngineClient(
                 if (!response.isSuccessful) return null
                 val body = response.body?.string() ?: return null
                 val token = JSONObject(body).optString("token").takeIf { it.isNotBlank() } ?: return null
-                preferences.edit()
-                    .putString(KEY_TOKEN, token)
-                    .remove(KEY_SESSION_ID)
-                    .apply()
+                secureTokenStore.writeToken(token)
+                secureTokenStore.clearSessionId()
                 token
             }
         } catch (_: Exception) {
@@ -79,15 +74,15 @@ class AiGdtDataEngineClient(
 
     private fun ensureSessionBlocking(forceRefresh: Boolean = false): AuthSession? {
         if (forceRefresh) {
-            preferences.edit().remove(KEY_TOKEN).remove(KEY_SESSION_ID).apply()
+            secureTokenStore.clearAll()
         }
 
-        var token = preferences.getString(KEY_TOKEN, null)
+        var token = secureTokenStore.readToken()
         if (token.isNullOrBlank()) {
             token = fetchGuestTokenBlocking() ?: return null
         }
 
-        val savedSessionId = preferences.getString(KEY_SESSION_ID, null)
+        val savedSessionId = secureTokenStore.readSessionId()
         if (!savedSessionId.isNullOrBlank()) {
             return AuthSession(token, savedSessionId)
         }
@@ -112,7 +107,7 @@ class AiGdtDataEngineClient(
             }
 
             val sessionId = existingSessionId ?: createSessionBlocking(token) ?: return null
-            preferences.edit().putString(KEY_SESSION_ID, sessionId).apply()
+            secureTokenStore.writeSessionId(sessionId)
             AuthSession(token, sessionId)
         } catch (_: Exception) {
             null
@@ -161,7 +156,7 @@ class AiGdtDataEngineClient(
                 response = client.newCall(buildRequest(auth)).execute()
             } else if (response.code == 404) {
                 response.close()
-                preferences.edit().remove(KEY_SESSION_ID).apply()
+                secureTokenStore.clearSessionId()
                 auth = ensureSessionBlocking() ?: return false
                 response = client.newCall(buildRequest(auth)).execute()
             }
@@ -221,7 +216,6 @@ class AiGdtDataEngineClient(
     }
 
     private companion object {
-        const val KEY_TOKEN = "backend_session_token"
-        const val KEY_SESSION_ID = "backend_session_id"
+        // Keys are owned by SecureTokenStore and encrypted before persistence.
     }
 }
