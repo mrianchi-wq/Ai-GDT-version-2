@@ -475,14 +475,23 @@ fun ObservationScreen(
 
                 Button(
                     onClick = onToggleOverlay,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp)
+                    enabled = true,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (state.isOverlayShowing) Color(0xFFB91C1C) else Color(0xFF2563EB),
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFF334155),
+                        disabledContentColor = Color(0xFFCBD5E1)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
-                        text = if (state.isOverlayShowing) "Hide Floating Overlay Panel (~20% Screen)" else "Launch Movable Floating Overlay (~20% Screen)",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 13.sp
+                        text = if (state.isOverlayShowing) "HIDE FLOATING OVERLAY PANEL" else "LAUNCH MOVABLE FLOATING OVERLAY",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
