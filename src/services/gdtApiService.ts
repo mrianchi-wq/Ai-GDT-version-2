@@ -73,6 +73,12 @@ export function getStoredUser(): UserProfile {
 
 export function saveStoredAuth(user: UserProfile, token: string): void {
   try {
+    const previousUser = getStoredUser();
+    if (previousUser.id && previousUser.id !== user.id) {
+      // Never carry one account's offline cache into another account's workspace.
+      localStorage.removeItem(STORAGE_KEYS.SESSIONS);
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_ID);
+    }
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
     localStorage.setItem(STORAGE_KEYS.TOKEN, token);
   } catch {
