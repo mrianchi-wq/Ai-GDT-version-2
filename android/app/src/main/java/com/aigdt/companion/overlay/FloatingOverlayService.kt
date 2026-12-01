@@ -276,6 +276,10 @@ class FloatingOverlayService : Service() {
                     val dragonBar = view.findViewById<ProgressBar>(R.id.pb_overlay_dragon)
                     val tigerBar = view.findViewById<ProgressBar>(R.id.pb_overlay_tiger)
                     val recentPattern = view.findViewById<TextView>(R.id.tv_overlay_recent_pattern)
+                    val leaderIcon = view.findViewById<TextView>(R.id.tv_overlay_leader_icon)
+                    val leaderLabel = view.findViewById<TextView>(R.id.tv_overlay_leader_label)
+                    val leaderPct = view.findViewById<TextView>(R.id.tv_overlay_leader_pct)
+                    val cardPairText = view.findViewById<TextView>(R.id.tv_overlay_card_pair)
 
                     // Add one chip only when the observed round count advances.
                     if (state.totalRoundsObserved > lastRenderedRound) {
@@ -330,6 +334,30 @@ class FloatingOverlayService : Service() {
                     tigerPctText.text = "${stats.tigerPct.toInt()}%"
                     dragonBar.progress = stats.dragonPct.toInt().coerceIn(0, 100)
                     tigerBar.progress = stats.tigerPct.toInt().coerceIn(0, 100)
+
+                    // The compact overlay displays one strongest historical frequency only.
+                    val leaders = listOf(
+                        Triple(Outcome.DRAGON, stats.dragonPct, "🐉"),
+                        Triple(Outcome.TIGER, stats.tigerPct, "🐅"),
+                        Triple(Outcome.TIE, stats.tiePct, "⚖️")
+                    ).sortedByDescending { it.second }
+                    if (rounds > 0) {
+                        val leader = leaders.first()
+                        leaderIcon.text = leader.third
+                        leaderLabel.text = when (leader.first) {
+                            Outcome.DRAGON -> "DRAGON"
+                            Outcome.TIGER -> "TIGER"
+                            Outcome.TIE -> "TIE"
+                        }
+                        leaderPct.text = "${leader.second.toInt()}%"
+                    } else {
+                        leaderIcon.text = "🎴"
+                        leaderLabel.text = "WAITING FOR RESULTS"
+                        leaderPct.text = "—%"
+                    }
+                    val dragonCard = state.lastDragonCardLabel ?: "—"
+                    val tigerCard = state.lastTigerCardLabel ?: "—"
+                    cardPairText.text = "Cards  D: $dragonCard  ·  T: $tigerCard"
 
                     val streakOutcome = stats.currentStreakOutcome?.name?.take(1) ?: "—"
                     streakText.text = "Streak: $streakOutcome × ${stats.currentStreakCount}"
@@ -411,7 +439,7 @@ class FloatingOverlayService : Service() {
                     } else {
                         " · Cards waiting"
                     }
-                    miniSummary.text = "AI GDT · R#$rounds · D:${stats.dragonCount} T:${stats.tigerCount}$cardPair · Card rounds:${state.cardRoundsRecorded}"
+                    miniSummary.text = "AI GDT · R#$rounds · ${leaderLabel.text} ${leaderPct.text} · Cards:${state.cardRoundsRecorded}"
                 }
             }
         }
