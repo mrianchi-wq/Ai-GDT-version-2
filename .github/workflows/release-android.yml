@@ -64,7 +64,7 @@ jobs:
             echo "::error::Version code must be a positive integer."
             exit 1
           }
-          LATEST_CODE=$(gh api repos/mrianchi-wq/Ai-GDT-version-2/releases --jq '.[].body' | sed -nE 's/.*Android versionCode: ([0-9]+).*/\\1/p' | sort -n | tail -1)
+          LATEST_CODE=$(gh api repos/mrianchi-wq/Ai-GDT-version-2/releases --jq '.[].body' | sed -nE 's/.*Android versionCode: ([0-9]+).*/\1/p' | sort -n | tail -1)
           LATEST_CODE=${LATEST_CODE:-0}
           if (( INPUT_VERSION_CODE <= LATEST_CODE )); then
             echo "::error::versionCode must be greater than the highest published release ($LATEST_CODE)."
