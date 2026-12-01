@@ -625,6 +625,13 @@ async function startServer() {
     }
     // Do not disclose whether an address is registered or authorized.
     const genericMessage = 'If this is the registered Master Owner email, a recovery code will be sent shortly.';
+    const challengeId = crypto.randomBytes(24).toString('hex');
+    const genericResponse = {
+      success: true,
+      message: genericMessage,
+      challengeId,
+      expiresInSeconds: OWNER_RECOVERY_TTL_MS / 1000,
+    };
     const configured = Boolean(
       process.env.RESEND_API_KEY?.trim() &&
       process.env.AI_GDT_FROM_EMAIL?.trim() &&
@@ -635,20 +642,19 @@ async function startServer() {
       return;
     }
     if (!email || !isAuthorizedOwnerEmail(email)) {
-      res.json({ success: true, message: genericMessage });
+      res.json(genericResponse);
       return;
     }
     const emailKey = `email:${crypto.createHash('sha256').update(email).digest('hex')}`;
     if (!allowRecoveryAttempt(emailKey, 3, 60 * 60 * 1000)) {
-      res.json({ success: true, message: genericMessage });
+      res.json(genericResponse);
       return;
     }
     const existing = [...ownerRecoveryChallenges.entries()].find(([, challenge]) => challenge.email === email);
     if (existing && existing[1].lastSentAt + OWNER_RECOVERY_COOLDOWN_MS > Date.now()) {
-      res.json({ success: true, message: genericMessage });
+      res.json(genericResponse);
       return;
     }
-    const challengeId = crypto.randomBytes(24).toString('hex');
     const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
     try {
       await sendOwnerRecoveryEmail(email, code);
