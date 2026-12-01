@@ -48,6 +48,10 @@ The debug APK is generated at:
 
 `android/app/build/outputs/apk/debug/app-debug.apk`
 
+## Account behavior
+
+New browser/device sessions receive isolated guest workspaces. Analyst email profiles are not verified identities yet; an existing analyst profile cannot be claimed by entering its email on another device. Verified sign-in and account recovery remain launch requirements.
+
 ## Environment configuration
 
 Copy `.env.example` to `.env` for local development and configure secrets only in the deployment secret manager. Do not commit `.env`, owner keys, bootstrap tokens, signing keys, or database credentials. First-time Owner/Admin setup requires `AI_GDT_ADMIN_SETUP_TOKEN` to be configured in the server environment.
