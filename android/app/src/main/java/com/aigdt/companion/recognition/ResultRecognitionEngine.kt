@@ -56,7 +56,12 @@ class ResultRecognitionEngine {
 
                 val historyResult = OutcomeHistoryStripParser.parseTokens(historyTokens)
                 val result = historyResult ?: OutcomeTextParser.parse(visionText.text)
-                if (continuation.isActive) continuation.resume(result)
+                val profileAwareResult = if (DragonTigerScreenClassifier.isYonoPortraitScreen(visionText.text)) {
+                    result.copy(cardProfileId = YonoDragonTigerPortraitProfile.PROFILE_ID)
+                } else {
+                    result
+                }
+                if (continuation.isActive) continuation.resume(profileAwareResult)
             }
             .addOnFailureListener { exception ->
                 if (continuation.isActive) continuation.resume(
