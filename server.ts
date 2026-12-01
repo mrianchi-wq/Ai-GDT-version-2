@@ -546,15 +546,17 @@ async function startServer() {
     }
 
     const now = new Date().toISOString();
-    const analystUser: UserProfile & { sessionToken: string } = existing || {
-      id: `usr-${crypto.randomBytes(12).toString('hex')}`,
-      email: cleanEmail,
-      displayName: displayName?.trim() || cleanEmail.split('@')[0],
-      role: 'PUBLIC_ANALYST',
-      createdAt: now,
-      lastActiveAt: now,
-      sessionToken: createSessionToken('analyst'),
-    };
+    const analystUser: UserProfile & { sessionToken: string } = existing
+      ? { ...existing, sessionToken: existing.sessionToken || createSessionToken('analyst') }
+      : {
+          id: `usr-${crypto.randomBytes(12).toString('hex')}`,
+          email: cleanEmail,
+          displayName: displayName?.trim() || cleanEmail.split('@')[0],
+          role: 'PUBLIC_ANALYST',
+          createdAt: now,
+          lastActiveAt: now,
+          sessionToken: createSessionToken('analyst'),
+        };
 
     analystUser.lastActiveAt = now;
     if (displayName && displayName.trim()) {
