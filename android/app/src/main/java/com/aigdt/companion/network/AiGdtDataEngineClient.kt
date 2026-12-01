@@ -1,5 +1,6 @@
 package com.aigdt.companion.network
 
+import com.aigdt.companion.BuildConfig
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
@@ -23,7 +24,7 @@ import java.util.concurrent.TimeUnit
  * Transmits recorded and observed outcomes according to session data schema.
  */
 class AiGdtDataEngineClient(
-    private var baseUrl: String = "http://10.0.2.2:3000"
+    private var baseUrl: String = if (BuildConfig.DEBUG) "http://10.0.2.2:3000" else ""
 ) {
     private val client = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
@@ -34,7 +35,10 @@ class AiGdtDataEngineClient(
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     fun updateBaseUrl(url: String) {
-        baseUrl = url.trimEnd('/')
+        val normalized = url.trim().trimEnd('/')
+        baseUrl = if (normalized.startsWith("https://") ||
+            (BuildConfig.DEBUG && normalized.startsWith("http://"))
+        ) normalized else ""
     }
 
     suspend fun pingHealth(): Boolean = withContext(Dispatchers.IO) {
