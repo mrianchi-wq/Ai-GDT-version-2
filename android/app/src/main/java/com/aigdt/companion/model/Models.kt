@@ -91,6 +91,24 @@ data class LearningModeState(
         }
 }
 
+enum class AnalysisStatus {
+    WAITING_FOR_DATA,
+    THINKING,
+    READY_WAITING_FOR_TIMING,
+    DELAYED
+}
+
+data class AnalysisSnapshot(
+    val dragonModelShare: Float,
+    val tigerModelShare: Float,
+    val tieModelShare: Float,
+    val leadingSignal: String,
+    val analyticalStrength: Float,
+    val roundsAnalyzed: Int,
+    val isEvidenceLimited: Boolean,
+    val disclaimer: String
+)
+
 /**
  * Full state tracked by Companion foreground service and overlay
  */
@@ -115,6 +133,9 @@ data class CompanionObservationState(
     val isConnectedToEngine: Boolean = false,
     val stats: CompanionSessionStats = CompanionSessionStats(),
     val learningMode: LearningModeState = LearningModeState(),
+    val analysisStatus: AnalysisStatus = AnalysisStatus.WAITING_FOR_DATA,
+    val lastAnalysisDurationMs: Long = 0L,
+    val analysisDisclaimer: String = "Waiting for verified round data",
     val lastDragonCardLabel: String? = null,
     val lastTigerCardLabel: String? = null,
     val cardRoundsRecorded: Int = 0,
