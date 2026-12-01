@@ -117,7 +117,10 @@ data class CompanionObservationState(
     val lastDragonCardLabel: String? = null,
     val lastTigerCardLabel: String? = null,
     val cardRoundsRecorded: Int = 0,
-    val cardRecognitionMessage: String = "Waiting for both cards to be recognized"
+    val cardRecognitionMessage: String = "Waiting for both cards to be recognized",
+    val cardHistoryDragonPct: Float = 0f,
+    val cardHistoryTigerPct: Float = 0f,
+    val cardHistoryTiePct: Float = 0f
 ) {
     val isObserving: Boolean
         get() = observationStatus == ObservationStatus.OBSERVING
