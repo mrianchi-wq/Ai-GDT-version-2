@@ -641,7 +641,7 @@ fun LearningModeScreen(
                 )
 
                 Text(
-                    text = "While Learning Mode is ON, Observation and standard historical analysis continue together. The floating overlay may show the strongest historical outcome share, clearly labeled as historical data rather than a calibrated prediction.",
+                    text = "While Learning Mode is ON, Observation and standard historical analysis continue together. Verified outcomes are collected, and individual card ranks and suits are learned when the supported Yono screen profile is recognized. Historical shares remain descriptive, not calibrated predictions.",
                     color = Color.LightGray,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
