@@ -355,6 +355,37 @@ function resolveUserFromRequest(req: Request): UserProfile {
   };
 }
 
+function createRateLimiter(maxAttempts: number, windowMs: number) {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    let bucket = buckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      buckets.set(key, bucket);
+    }
+    if (bucket.count >= maxAttempts) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: 'Too many authentication attempts. Please wait before trying again.',
+      });
+      return;
+    }
+    bucket.count += 1;
+    if (buckets.size > 5000) {
+      for (const [bucketKey, value] of buckets) {
+        if (value.resetAt <= now) buckets.delete(bucketKey);
+      }
+    }
+    next();
+  };
+}
+
+const authLoginRateLimit = createRateLimiter(20, 15 * 60 * 1000);
+const ownerSetupRateLimit = createRateLimiter(5, 15 * 60 * 1000);
+
 function requireOwnerAdmin(req: Request, res: Response, next: NextFunction) {
   const user = resolveUserFromRequest(req);
   if (user.role !== 'OWNER_ADMIN') {
@@ -391,7 +422,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', authLoginRateLimit, (req, res) => {
     const { email, displayName, adminAccessKey } = req.body as {
       email?: string;
       displayName?: string;
@@ -534,7 +565,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/auth/setup-admin-key', (req, res) => {
+  app.post('/api/auth/setup-admin-key', ownerSetupRateLimit, (req, res) => {
     const { email, newAdminKey, setupToken } = req.body as {
       email?: string;
       newAdminKey?: string;
