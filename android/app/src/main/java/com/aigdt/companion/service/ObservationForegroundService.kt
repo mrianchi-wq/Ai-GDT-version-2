@@ -272,19 +272,29 @@ class ObservationForegroundService : LifecycleService() {
         // Save only when both cards parse and their rank-derived result matches
         // the independently recognized visible history outcome.
         val recognizedCards = if (cardProfileId == YonoDragonTigerPortraitProfile.PROFILE_ID) {
-            val dragonCrop = GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.dragonCard)
-            val tigerCrop = GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.tigerCard)
-            val dragonRecognition = try {
-                cardRecognitionEngine.recognizeCardCrop(dragonCrop)
-            } finally {
-                dragonCrop.recycle()
+            val dragonCrop = runCatching {
+                GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.dragonCard)
+            }.getOrNull()
+            val tigerCrop = runCatching {
+                GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.tigerCard)
+            }.getOrNull()
+            if (dragonCrop == null || tigerCrop == null) {
+                dragonCrop?.recycle()
+                tigerCrop?.recycle()
+                null to null
+            } else {
+                val dragonCard = try {
+                    runCatching { cardRecognitionEngine.recognizeCardCrop(dragonCrop).card }.getOrNull()
+                } finally {
+                    dragonCrop.recycle()
+                }
+                val tigerCard = try {
+                    runCatching { cardRecognitionEngine.recognizeCardCrop(tigerCrop).card }.getOrNull()
+                } finally {
+                    tigerCrop.recycle()
+                }
+                dragonCard to tigerCard
             }
-            val tigerRecognition = try {
-                cardRecognitionEngine.recognizeCardCrop(tigerCrop)
-            } finally {
-                tigerCrop.recycle()
-            }
-            dragonRecognition.card to tigerRecognition.card
         } else {
             null to null
         }
