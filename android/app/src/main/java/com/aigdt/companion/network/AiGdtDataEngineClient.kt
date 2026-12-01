@@ -34,7 +34,6 @@ class AiGdtDataEngineClient(
     private val secureTokenStore = SecureTokenStore(appContext)
     private val client = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
     private val gson = Gson()
@@ -178,8 +177,7 @@ class AiGdtDataEngineClient(
         outcome: Outcome,
         source: RecordSource,
         recognitionStatus: RecognitionStatus,
-        confidence: Float?,
-        timeoutMs: Long = 7500L
+        confidence: Float?
     ): AnalysisSnapshot? = withContext(Dispatchers.IO) {
         val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
         sdf.timeZone = TimeZone.getTimeZone("UTC")
@@ -193,8 +191,7 @@ class AiGdtDataEngineClient(
         )
         val response = executeForActiveSessionJson(
             bodyJson = gson.toJson(payloadMap),
-            path = { id -> "/api/sessions/$id/rounds" },
-            timeoutMs = timeoutMs
+            path = { id -> "/api/sessions/$id/rounds" }
         ) ?: return@withContext null
 
         val nextRound = response.optJSONObject("analysis")?.optJSONObject("nextRound")
@@ -230,11 +227,9 @@ class AiGdtDataEngineClient(
 
     private fun executeForActiveSessionJson(
         bodyJson: String,
-        path: (String) -> String,
-        timeoutMs: Long
+        path: (String) -> String
     ): JSONObject? {
-        val deadlineMs = System.currentTimeMillis() + timeoutMs.coerceAtLeast(1L)
-        var auth = ensureSessionBlocking() ?: return null
+var auth = ensureSessionBlocking() ?: return null
 
         fun buildRequest(session: AuthSession): Request {
             val body = bodyJson.toRequestBody(jsonMediaType)
@@ -245,25 +240,21 @@ class AiGdtDataEngineClient(
                 .build()
         }
 
-        fun execute(session: AuthSession): okhttp3.Response? {
-            val remainingMs = deadlineMs - System.currentTimeMillis()
-            if (remainingMs <= 0L) return null
-            val call = client.newCall(buildRequest(session))
-            call.timeout().timeout(remainingMs, TimeUnit.MILLISECONDS)
-            return call.execute()
+        fun execute(session: AuthSession): okhttp3.Response {
+            return client.newCall(buildRequest(session)).execute()
         }
 
         return try {
-            var response = execute(auth) ?: return null
+            var response = execute(auth)
             if (response.code == 401) {
                 response.close()
                 auth = ensureSessionBlocking(forceRefresh = true) ?: return null
-                response = execute(auth) ?: return null
+                response = execute(auth)
             } else if (response.code == 404) {
                 response.close()
                 secureTokenStore.clearSessionId()
                 auth = ensureSessionBlocking() ?: return null
-                response = execute(auth) ?: return null
+                response = execute(auth)
             }
             response.use { result ->
                 if (!result.isSuccessful) return null
