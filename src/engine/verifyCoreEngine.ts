@@ -22,6 +22,7 @@ import {
   computeScenarioProjections,
   evaluateAndAppendRound,
   recomputeLearningState,
+  computeMulticlassBrierScore,
   createInitialLearningState,
   createInitialObservationState,
   validateAndParseImportPayload,
@@ -294,6 +295,58 @@ assert(extremeReport.nextRound.tigerSignalPct > 0.0, 'Tiger signal remains above
 assert(extremeReport.nextRound.tieSignalPct > 0.0, 'Tie signal remains above 0%');
 assert(extremeReport.nextRound.confidenceScore < 100.0, 'Confidence score strictly below 100%');
 assert(extremeReport.nextRound.disclaimer.length > 0, 'Mandatory statistical disclaimer is present');
+
+// ---------------------------------------------------------------------------
+// TEST 11: PROPER MULTICLASS BRIER SCORING
+// ---------------------------------------------------------------------------
+console.log('11. Testing True Multiclass Brier Scoring...');
+const perfectBrier = computeMulticlassBrierScore(
+  { dragonPct: 100, tigerPct: 0, tiePct: 0 },
+  'DRAGON'
+);
+const wrongBrier = computeMulticlassBrierScore(
+  { dragonPct: 0, tigerPct: 100, tiePct: 0 },
+  'DRAGON'
+);
+const normalizedBrier = computeMulticlassBrierScore(
+  { dragonPct: 20, tigerPct: 30, tiePct: 50 },
+  'TIE'
+);
+assert(perfectBrier === 0, 'Perfect one-hot forecast has zero Brier score');
+assert(wrongBrier === 1, 'Completely wrong one-hot forecast has normalized Brier score 1');
+assert(normalizedBrier === 0.19, 'Brier score normalizes probability allocations before scoring');
+assert(
+  computeMulticlassBrierScore({ dragonPct: Number.NaN, tigerPct: 50, tiePct: 50 }, 'DRAGON') === null,
+  'Invalid probability values are rejected'
+);
+
+const legacyRound: RoundRecord = {
+  id: 'LEGACY-ROUND-1',
+  sessionId: 'LEGACY-SESSION',
+  roundNumber: 1,
+  result: 'DRAGON',
+  timestamp: new Date().toISOString(),
+  moduleSignalsAtEntry: { MOD_01_PROBABILITY: 'DRAGON LEAN' },
+};
+const legacyLearning = recomputeLearningState([legacyRound]);
+assert(
+  legacyLearning.modulePerformance.MOD_01_PROBABILITY.brierScore === null,
+  'Legacy categorical signals are not assigned fabricated Brier scores'
+);
+assert(
+  legacyLearning.modulePerformance.MOD_01_PROBABILITY.brierEvaluatedRounds === 0,
+  'Legacy records without saved probability allocations are excluded from Brier sample count'
+);
+
+const forecastSession = createMockSession('FORECAST-01', ['DRAGON', 'TIGER', 'TIE', 'DRAGON']);
+assert(
+  forecastSession.rounds.every((round) => !!round.moduleProbabilityAllocationsAtEntry),
+  'Each new round stores model allocations from before its outcome was recorded'
+);
+assert(
+  Object.values(forecastSession.learningState.modulePerformance).some((record) => record.brierEvaluatedRounds > 0),
+  'Brier evaluation uses saved pre-result allocations'
+);
 
 // ---------------------------------------------------------------------------
 // REPORT TEST SUMMARY
