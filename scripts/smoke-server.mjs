@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
 
 const port = 3187;
 const baseUrl = `http://127.0.0.1:${port}`;
+const ciAdminKey = 'CI-Only-Temporary-Owner-Key-32Chars!';
 const child = spawn(
   process.execPath,
   ['node_modules/tsx/dist/cli.mjs', 'server.ts'],
@@ -11,7 +13,8 @@ const child = spawn(
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      AI_GDT_ADMIN_ACCESS_KEY: '',
+      AI_GDT_OWNER_EMAIL: 'owner@aigdt.test',
+      AI_GDT_ADMIN_ACCESS_KEY: ciAdminKey,
       AI_GDT_ADMIN_SETUP_TOKEN: '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -108,7 +111,44 @@ try {
   });
   assert.equal(firstOwnerSetupWithoutBootstrap.status, 403);
 
-  process.stdout.write('AI GDT server smoke tests passed: isolated guest sessions, session ownership, header spoofing, authentication guard, and owner bootstrap guard.\n');
+  const ownerLoginResponse = await jsonRequest('/api/auth/login', {
+    method: 'POST',
+    body: {
+      email: 'owner@aigdt.test',
+      displayName: 'CI Owner',
+      adminAccessKey: ciAdminKey,
+    },
+  });
+  assert.equal(ownerLoginResponse.status, 200);
+  const ownerLogin = await ownerLoginResponse.json();
+  assert.equal(ownerLogin.user.role, 'OWNER_ADMIN');
+
+  const adminOverview = await jsonRequest('/api/admin/overview', { token: ownerLogin.token });
+  assert.equal(adminOverview.status, 200);
+
+  const ticketResponse = await jsonRequest('/api/admin/backup/create-ticket', {
+    token: ownerLogin.token,
+    method: 'POST',
+    body: {},
+  });
+  assert.equal(ticketResponse.status, 200);
+  const ticket = await ticketResponse.json();
+
+  const backupResponse = await jsonRequest(
+    `/api/admin/backup/download?ticket=${encodeURIComponent(ticket.ticketId)}`,
+    { token: ownerLogin.token }
+  );
+  assert.equal(backupResponse.status, 200);
+  assert.match(backupResponse.headers.get('content-disposition') || '', /ai-gdt-backup-.*\\.json\\.gz/);
+  const compressed = Buffer.from(await backupResponse.arrayBuffer());
+  const backupText = gunzipSync(compressed).toString('utf8');
+  const backup = JSON.parse(backupText);
+  assert.ok(Object.values(backup.database.users).every((user) =>
+    !('sessionToken' in user) && !('passwordHash' in user)
+  ));
+  assert.equal(backupText.includes(ciAdminKey), false);
+
+  process.stdout.write('AI GDT server smoke tests passed: guest isolation, session ownership, authentication, owner setup, and credential-free backup.\\n');
 } catch (error) {
   process.stderr.write(`AI GDT server smoke tests failed: ${error instanceof Error ? error.stack : String(error)}\n`);
   process.stderr.write(output);
