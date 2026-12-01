@@ -1,14 +1,11 @@
 package com.aigdt.companion
 
-import android.content.Intent
 import android.os.SystemClock
-import androidx.core.content.ContextCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import com.aigdt.companion.overlay.FloatingOverlayService
-import com.aigdt.companion.service.ObservationForegroundService
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,47 +14,49 @@ import org.junit.runner.RunWith
 class FloatingOverlayServiceInstrumentedTest {
 
     @Test
-    fun overlayWindowRemainsAttachedAfterSwitchingToAnotherApp() {
+    fun triggerButtonKeepsTwentyPercentOverlayVisibleAfterSwitchingApps() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val serviceIntent = Intent(context, FloatingOverlayService::class.java)
+        val device = UiDevice.getInstance(instrumentation)
+
+        // Test-only permission grant; a real user grants this through Android Settings.
+        device.executeShellCommand(
+            "appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow"
+        )
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            try {
-                ContextCompat.startForegroundService(context, serviceIntent)
+            val trigger = device.findObject(By.textContains("Launch Movable Floating Overlay"))
+            assertTrue(
+                "The AI GDT floating-overlay trigger button is not visible.",
+                trigger.waitForExists(8_000L)
+            )
+            trigger.click()
 
-                val attachDeadline = SystemClock.uptimeMillis() + 8_000L
-                while (
-                    !ObservationForegroundService.observationState.value.isOverlayShowing &&
-                    SystemClock.uptimeMillis() < attachDeadline
-                ) {
-                    SystemClock.sleep(100L)
-                }
+            val overlayHeader = device.findObject(By.text("AI GDT COMPANION"))
+            assertTrue(
+                "Tapping the AI GDT trigger did not display the floating panel.",
+                overlayHeader.waitForExists(8_000L)
+            )
 
-                assertTrue(
-                    "Floating overlay service did not attach its window.",
-                    ObservationForegroundService.observationState.value.isOverlayShowing
-                )
+            assertTrue(
+                "Overlay service did not mark the panel as visible.",
+                com.aigdt.companion.service.ObservationForegroundService
+                    .observationState.value.isOverlayShowing
+            )
 
-                // Leave AI GDT in the background and verify the system still owns
-                // an APPLICATION_OVERLAY window for this package.
-                UiDevice.getInstance(instrumentation).pressHome()
-                SystemClock.sleep(1_000L)
+            // Switch away from AI GDT as a player would when opening the game.
+            device.pressHome()
+            SystemClock.sleep(1_000L)
 
-                val windowDump = UiDevice.getInstance(instrumentation)
-                    .executeShellCommand("dumpsys window windows")
-                assertTrue(
-                    "No application overlay window was found after switching apps.",
-                    windowDump.contains("com.aigdt.companion") &&
-                        windowDump.contains("APPLICATION_OVERLAY")
-                )
-                assertTrue(
-                    "Overlay service stopped when AI GDT left the foreground.",
-                    ObservationForegroundService.observationState.value.isOverlayShowing
-                )
-            } finally {
-                context.stopService(serviceIntent)
-            }
+            assertTrue(
+                "The 20% floating panel disappeared after switching to another app.",
+                overlayHeader.waitForExists(5_000L)
+            )
+            assertTrue(
+                "Overlay service stopped when AI GDT moved to the background.",
+                com.aigdt.companion.service.ObservationForegroundService
+                    .observationState.value.isOverlayShowing
+            )
         }
     }
 }
