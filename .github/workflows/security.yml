@@ -93,7 +93,11 @@ jobs:
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v4
+      - name: Build Android debug sources for Kotlin analysis
+        if: matrix.language == 'java-kotlin'
+        run: ./android/gradlew --no-daemon -p android :app:compileDebugKotlin :app:compileDebugJavaWithJavac
+      - name: Build web sources for JavaScript analysis
+        if: matrix.language == 'javascript-typescript'
+        run: npm install && npm run build
       - name: Analyze
         uses: github/codeql-action/analyze@v4
