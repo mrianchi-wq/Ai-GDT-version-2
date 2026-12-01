@@ -25,6 +25,7 @@ dotenv.config();
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'gdt_database.json');
+const DB_SEED_FILE = path.join(DATA_DIR, 'gdt_database.seed.json');
 const BACKUP_FILE = process.env.AI_GDT_BACKUP_FILE?.trim()
   ? path.resolve(process.env.AI_GDT_BACKUP_FILE.trim())
   : path.join(DATA_DIR, 'backups', 'ai-gdt-backup.tar.gz');
@@ -281,11 +282,12 @@ function loadDatabase(): DatabaseSchema {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    if (fs.existsSync(DB_FILE)) {
-      const raw = fs.readFileSync(DB_FILE, 'utf-8');
+    const sourceFile = fs.existsSync(DB_FILE) ? DB_FILE : DB_SEED_FILE;
+    if (fs.existsSync(sourceFile)) {
+      const raw = fs.readFileSync(sourceFile, 'utf-8');
       const parsed = JSON.parse(raw) as DatabaseSchema;
       if (parsed && parsed.users && parsed.sessions) {
-        let migrated = false;
+        let migrated = sourceFile !== DB_FILE;
         const owner = parsed.users['usr-owner-admin-01'];
         if (owner) {
           if (!owner.sessionToken || COMPROMISED_OWNER_SESSION_TOKENS.has(owner.sessionToken)) {
