@@ -21,6 +21,9 @@ This checklist is the release gate for the web application and Android companion
 - [x] Protected all workspace API routes with bearer-session authentication and enforced per-user session ownership on read, write, import, undo, clear, and delete operations.
 - [x] Replaced short predictable session IDs with cryptographically random identifiers and scoped delete responses to the authenticated user's sessions.
 - [x] Bound one-time backup download tickets to the authenticated owner session.
+- [x] Added Android companion bearer-session creation and private per-installation workspace storage; debug HTTP is allowed only in debug builds, while release cleartext traffic and Android app backup are disabled.
+- [x] Server now honors the hosting platform's `PORT` environment variable.
+- [ ] Implement secure pairing so the web dashboard and Android companion can share one authenticated user/session without copying bearer tokens between devices.
 - [x] Removed fixed seeded session tokens, added a one-time auth-version migration that rotates committed seed tokens, and now generate cryptographically random session tokens.
 - [x] First-time owner-key setup now requires the authorized owner email plus `AI_GDT_ADMIN_SETUP_TOKEN` from deployment secrets.
 - [x] Added in-memory rate limits to login and first-time owner-key setup endpoints.\n- [ ] Add persistent lockout/backoff, session expiry, and session revocation.
