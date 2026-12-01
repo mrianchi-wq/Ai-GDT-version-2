@@ -139,16 +139,16 @@ try {
     { token: ownerLogin.token }
   );
   assert.equal(backupResponse.status, 200);
-    assert.match(backupResponse.headers.get('content-disposition') || '', /ai-gdt-backup-.*\x2ejson\x2egz/);
+  assert.match(backupResponse.headers.get('content-disposition') || '', /ai-gdt-backup-.*\x2ejson\x2egz/);
   const compressed = Buffer.from(await backupResponse.arrayBuffer());
   const backupText = gunzipSync(compressed).toString('utf8');
   const backup = JSON.parse(backupText);
   assert.ok(Object.values(backup.database.users).every((user) =>
-    !('sessionToken' in user) && !('passwordHash' in user)
+    !('sessionToken' in user) && !('sessionTokenIssuedAt' in user) && !('passwordHash' in user)
   ));
   assert.equal(backupText.includes(ciAdminKey), false);
 
-  process.stdout.write('AI GDT server smoke tests passed: guest isolation, session ownership, authentication, owner setup, and credential-free backup.\\n');
+  process.stdout.write('AI GDT server smoke tests passed: guest isolation, session ownership, authentication, owner setup, and credential-free backup.\n');
 } catch (error) {
   process.stderr.write(`AI GDT server smoke tests failed: ${error instanceof Error ? error.stack : String(error)}\n`);
   process.stderr.write(output);
