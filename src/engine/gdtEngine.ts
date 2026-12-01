@@ -11,6 +11,7 @@ import {
   LearningState,
   MathematicalAnalysisDetail,
   ModulePerformanceRecord,
+  ModuleSignals,
   NextRoundAnalysis,
   ObservationState,
   Outcome,
@@ -70,6 +71,7 @@ export function createInitialLearningState(): LearningState {
       contraryCount: 0,
       alignmentRatePct: null,
       brierScore: null,
+      brierEvaluatedRounds: 0,
     };
   }
   return {
@@ -2270,6 +2272,27 @@ export function analyzeSession(session: SessionData): FullAnalysisReport {
   };
 }
 
+export function computeMulticlassBrierScore(
+  probabilities: ModuleSignals,
+  actualOutcome: Outcome
+): number | null {
+  const values = [probabilities.dragonPct, probabilities.tigerPct, probabilities.tiePct];
+  if (values.some((value) => !Number.isFinite(value) || value < 0)) return null;
+  const total = values.reduce((sum, value) => sum + value, 0);
+  if (!Number.isFinite(total) || total <= 0) return null;
+
+  const [dragon, tiger, tie] = values.map((value) => value / total);
+  const targetDragon = actualOutcome === 'DRAGON' ? 1 : 0;
+  const targetTiger = actualOutcome === 'TIGER' ? 1 : 0;
+  const targetTie = actualOutcome === 'TIE' ? 1 : 0;
+  const score = (
+    (dragon - targetDragon) ** 2 +
+    (tiger - targetTiger) ** 2 +
+    (tie - targetTie) ** 2
+  ) / 2;
+  return Number(score.toFixed(6));
+}
+
 export function evaluateAndAppendRound(
   session: SessionData,
   newOutcome: Outcome,
@@ -2282,8 +2305,10 @@ export function evaluateAndAppendRound(
 ): SessionData {
   const priorReport = analyzeSession(session);
   const moduleSignalsAtEntry: Record<string, SignalDirection> = {};
+  const moduleProbabilityAllocationsAtEntry: Record<string, ModuleSignals> = {};
   for (const m of priorReport.modules) {
     moduleSignalsAtEntry[m.moduleId] = m.signal;
+    moduleProbabilityAllocationsAtEntry[m.moduleId] = { ...m.independentSignals };
   }
 
   const mod9 = priorReport.modules.find((m) => m.moduleNumber === 9);
@@ -2306,6 +2331,7 @@ export function evaluateAndAppendRound(
     timestamp,
     observedCompositeSignal,
     moduleSignalsAtEntry,
+    moduleProbabilityAllocationsAtEntry,
     source: meta?.source || 'MANUAL',
     recognitionStatus: meta?.recognitionStatus || 'MANUAL_ENTRY',
     confidenceScore: meta?.confidenceScore,
@@ -2352,16 +2378,27 @@ export function recomputeLearningState(rounds: RoundRecord[]): LearningState {
   const state = createInitialLearningState();
 
   for (const r of rounds) {
-    if (!r.moduleSignalsAtEntry) continue;
+    if (!r.moduleSignalsAtEntry && !r.moduleProbabilityAllocationsAtEntry) continue;
 
     let anyEvaluatedInRound = false;
     for (const modDef of MODULE_DEFINITIONS) {
-      const sig = r.moduleSignalsAtEntry[modDef.id];
+      const rec = state.modulePerformance[modDef.id];
+      const allocation = r.moduleProbabilityAllocationsAtEntry?.[modDef.id];
+      const brier = allocation ? computeMulticlassBrierScore(allocation, r.result) : null;
+      if (brier !== null) {
+        rec.brierEvaluatedRounds++;
+        const previousBrier = rec.brierScore ?? 0;
+        rec.brierScore = Number(
+          ((previousBrier * (rec.brierEvaluatedRounds - 1) + brier) / rec.brierEvaluatedRounds).toFixed(6)
+        );
+        anyEvaluatedInRound = true;
+      }
+
+      const sig = r.moduleSignalsAtEntry?.[modDef.id];
       if (!sig || sig === 'INSUFFICIENT DATA' || sig === 'NEUTRAL / BALANCED') {
         continue;
       }
       anyEvaluatedInRound = true;
-      const rec = state.modulePerformance[modDef.id];
       rec.evaluatedRounds++;
 
       const isAligned =
@@ -2375,11 +2412,6 @@ export function recomputeLearningState(rounds: RoundRecord[]): LearningState {
         rec.contraryCount++;
       }
       rec.alignmentRatePct = Number(((rec.alignedCount / rec.evaluatedRounds) * 100).toFixed(1));
-      const err = isAligned ? 0.25 : 0.75;
-      const prevBrier = rec.brierScore ?? 0;
-      rec.brierScore = Number(
-        ((prevBrier * (rec.evaluatedRounds - 1) + err * err) / rec.evaluatedRounds).toFixed(4)
-      );
     }
 
     if (r.observedCompositeSignal && r.observedCompositeSignal !== 'INSUFFICIENT DATA') {
