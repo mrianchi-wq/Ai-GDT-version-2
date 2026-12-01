@@ -49,7 +49,7 @@ class FloatingOverlayService : Service() {
     private var overlayView: View? = null
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var stateCollectJob: Job? = null
-    private val apiClient = AiGdtDataEngineClient()
+    private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
