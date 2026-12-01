@@ -65,7 +65,7 @@ function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } 
   }
 
   const envKey = process.env.AI_GDT_ADMIN_ACCESS_KEY?.trim();
-  if (envKey && !REVOKED_ADMIN_KEYS.has(envKey)) {
+  if (envKey && envKey.length >= 12 && !REVOKED_ADMIN_KEYS.has(envKey)) {
     const hash = crypto.createHash('sha256').update(envKey).digest('hex');
     try {
       fs.writeFileSync(ADMIN_KEY_FILE, hash, { mode: 0o600 });
@@ -173,6 +173,7 @@ async function sendOwnerRecoveryEmail(email: string, code: string): Promise<void
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
     },
+    signal: AbortSignal.timeout(10000),
     body: JSON.stringify({
       from,
       to: [email],
@@ -181,8 +182,7 @@ async function sendOwnerRecoveryEmail(email: string, code: string): Promise<void
     }),
   });
   if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    console.error('Owner recovery email delivery failed:', response.status, detail.slice(0, 300));
+    console.error('Owner recovery email delivery failed with status:', response.status);
     throw new Error('Recovery email delivery failed.');
   }
 }
