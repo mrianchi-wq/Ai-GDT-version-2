@@ -170,6 +170,7 @@ class FloatingOverlayService : Service() {
 
                 it.copy(
                     lastDetectedOutcome = outcome,
+                    lastAutoRecordedOutcome = outcome,
                     lastDetectionStatus = RecognitionStatus.MANUAL_ENTRY,
                     lastDetectionConfidence = 1.0f,
                     lastDetectionTimestampMs = System.currentTimeMillis(),
