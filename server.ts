@@ -74,7 +74,7 @@ function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } 
     const hash = hashAdminKey(envKey);
     try {
       fs.writeFileSync(ADMIN_KEY_FILE, hash, { mode: 0o600 });
-  fs.chmodSync(ADMIN_KEY_FILE, 0o600);
+      fs.chmodSync(ADMIN_KEY_FILE, 0o600);
     } catch {
       // ignore
     }
@@ -132,6 +132,7 @@ function rotateAdminKey(newKey: string): { success: boolean; error?: string } {
   }
   const hash = hashAdminKey(cleanKey);
   fs.writeFileSync(ADMIN_KEY_FILE, hash, { mode: 0o600 });
+  fs.chmodSync(ADMIN_KEY_FILE, 0o600);
   return { success: true };
 }
 
