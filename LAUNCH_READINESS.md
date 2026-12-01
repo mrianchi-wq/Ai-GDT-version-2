@@ -55,8 +55,8 @@ This checklist is the release gate for the web application and Android companion
 
 ## P0 — Distribution and legal policy review
 
-- [ ] Obtain a documented review of whether Dragon/Tiger outcome analysis, OCR observation, live overlay, and directional suggestions constitute gambling support or companion functionality under Google Play policy. Current Play policy prohibits gambling/real-money-game support or companion functionality, including odds/performance tracking; do not submit to Google Play until this is resolved or the product scope is changed.
-- [ ] Review applicability of India's Promotion and Regulation of Online Gaming Act, 2025 and all relevant state rules before distributing the APK or web app in India.
+- [ ] **Google Play distribution is blocked for the current product scope pending a formal policy determination.** Play policy expressly prohibits gambling or real-money-game support/companion functionality, including assistance with wagering, payouts, odds/performance tracking, or participation-fund management. Remove/reshape any prohibited functionality or obtain a documented policy-compliant scope determination before submission (https://support.google.com/googleplay/android-developer/answer/18265346).
+- [ ] Obtain Indian gaming-law advice before any India distribution. The Promotion and Regulation of Online Gaming Act, 2025 and the 2026 Rules came into force on 1 May 2026; the Act prohibits online money games and their facilitation, promotion, and related advertising/transactions. Determine whether the app's Dragon/Tiger observation, analysis, overlay, and suggestions would amount to prohibited facilitation in the actual deployment context; if so, do not launch that functionality in India (official Act: https://www.indiacode.nic.in/indiacode/handle/123456789/22148; Rules commencement: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2254606).
 - [ ] Decide and document the intended launch channel (Google Play, private/internal distribution, or direct APK) and its corresponding compliance requirements.
 
 ## Product integrity
