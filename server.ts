@@ -300,7 +300,7 @@ function loadDatabase(): DatabaseSchema {
   const seedSession = createSeedSession(defaultUserId);
 
   const initialDb: DatabaseSchema = {
-    authVersion: 2,
+    authVersion: 4,
     users: {
       [defaultUserId]: {
         id: defaultUserId,
