@@ -337,7 +337,10 @@ class FloatingOverlayService : Service() {
                     // 4. Last Detected Outcome
                     resultText.text = when (state.lastDetectionStatus) {
                         RecognitionStatus.CONFIRMED -> state.lastDetectedOutcome?.name ?: "—"
-                        RecognitionStatus.INSUFFICIENT_DATA -> "INSUFFICIENT DATA"
+                        RecognitionStatus.INSUFFICIENT_DATA ->
+                            if (state.lastDetectionRawText == "GAME_NOT_RECOGNIZED") {
+                                "GAME NOT RECOGNIZED"
+                            } else "INSUFFICIENT DATA"
                         RecognitionStatus.MANUAL_ENTRY -> "MANUAL: ${state.lastDetectedOutcome?.name ?: "—"}"
                     }
 
