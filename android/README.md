@@ -1,6 +1,6 @@
 # AI GDT — Native Android Observation Companion
 
-The AI GDT Native Android Companion is an independent observation application built for Android 8.0+ (API 26 to 34). It seamlessly bridges screen observation with the AI GDT statistical and mathematical analysis engine.
+The AI GDT Native Android Companion is an independent observation application built for Android 8.0+ (minimum API 26; target API 36). It seamlessly bridges screen observation with the AI GDT statistical and mathematical analysis engine.
 
 ## Core Architecture
 
@@ -33,3 +33,12 @@ The AI GDT Native Android Companion is an independent observation application bu
 3. **No Automation**: Never injects input events, taps, clicks, or automated bets.
 4. **No Private Data Access**: Only examines user-designated visible screen pixels; never reads keystrokes, passwords, clipboard, or SMS.
 5. **No 100% Guarantees**: Outputs purely neutral statistical observations to the analytical suite. If optical recognition confidence is low, outputs `INSUFFICIENT DATA` and allows manual entry.
+
+## Production Connection and Release
+
+- Release builds reject cleartext HTTP. Configure the deployed AI GDT backend using the Settings screen with an HTTPS URL.
+- Emulator HTTP access to `10.0.2.2:3000` is enabled only in debug builds.
+- Backend URL and session selection are saved in private app preferences on the device.
+- Screen observation requests the Android notification permission before opening the MediaProjection consent screen. The system capture prompt remains mandatory.
+- The app does not place bets, click game controls, read passwords, or bypass Android permissions.
+- See [RELEASE_SIGNING.md](RELEASE_SIGNING.md) for owner-controlled keystore creation and signed APK/AAB generation. No signing keys are stored in this repository.
