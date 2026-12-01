@@ -23,6 +23,13 @@ const STORAGE_KEYS = {
   TOKEN: 'AI_GDT_AUTH_TOKEN_V1',
 };
 
+export interface AdminBackupStatus {
+  available: boolean;
+  fileName: string;
+  sizeBytes: number | null;
+  lastModifiedAt: string | null;
+}
+
 export interface AdminOverviewData {
   systemMetrics: {
     totalUsers: number;
@@ -609,6 +616,10 @@ export async function resetOwnerPassword(resetToken: string, newAdminKey: string
   return result;
 }
 
+export async function fetchAdminBackupStatus(): Promise<AdminBackupStatus> {
+  return apiRequest<AdminBackupStatus>('/api/admin/backup/status');
+}
+
 export async function createBackupDownloadTicket(): Promise<string> {
   const res = await apiRequest<{ ticketId: string; expiresInSeconds: number }>(
     '/api/admin/backup/create-ticket',
@@ -635,10 +646,12 @@ export async function downloadBackupArchive(): Promise<void> {
   }
 
   const blob = await response.blob();
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] || 'ai-gdt-backup.tar.gz';
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'ai-gdt-backup-20261012_152241.tar.gz';
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
