@@ -175,7 +175,13 @@ class FloatingOverlayService : Service() {
                     lastDetectionConfidence = 1.0f,
                     lastDetectionTimestampMs = System.currentTimeMillis(),
                     totalRoundsObserved = newRounds,
-                    stats = updatedStats
+                    lastDetectionRawText = "MANUAL: ${outcome.name}",
+                    stats = updatedStats,
+                    learningMode = if (it.learningMode.isEnabled) {
+                        it.learningMode.copy(
+                            roundsCollectedDuringLearning = it.learningMode.roundsCollectedDuringLearning + 1
+                        )
+                    } else it.learningMode
                 )
             }
 
