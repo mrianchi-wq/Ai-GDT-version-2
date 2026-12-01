@@ -6,3 +6,10 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Android build outputs and private release signing material
+android/.gradle/
+android/app/build/
+android/.keys/
+*.jks
+*.keystore
