@@ -71,6 +71,8 @@ class ObservationForegroundService : LifecycleService() {
     // Require the result banner to disappear for several frames before another result can be recorded.
     private var resultDetectionArmed = true
     private var consecutiveNoResultFrames = 0
+    private var pendingOutcome: Outcome? = null
+    private var pendingOutcomeFrames = 0
 
     private val recognitionEngine = ResultRecognitionEngine()
     private val apiClient = AiGdtDataEngineClient()
@@ -167,6 +169,7 @@ class ObservationForegroundService : LifecycleService() {
 
                 val image = imageReader?.acquireLatestImage()
                 if (image != null) {
+                    var frameBitmap: Bitmap? = null
                     try {
                         val planes = image.planes
                         val buffer = planes[0].buffer
@@ -179,19 +182,28 @@ class ObservationForegroundService : LifecycleService() {
                             image.height,
                             Bitmap.Config.ARGB_8888
                         )
+                        frameBitmap = bitmap
                         bitmap.copyPixelsFromBuffer(buffer)
 
                         // Analyze frame with ML Kit OCR
                         val observationResult = recognitionEngine.analyzeFrame(bitmap)
-                        bitmap.recycle()
 
                         if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
                             consecutiveNoResultFrames = 0
-                            if (resultDetectionArmed) {
+                            if (pendingOutcome == observationResult.outcome) {
+                                pendingOutcomeFrames += 1
+                            } else {
+                                pendingOutcome = observationResult.outcome
+                                pendingOutcomeFrames = 1
+                            }
+                            // Require the same explicit winner phrase in two consecutive frames.
+                            if (resultDetectionArmed && pendingOutcomeFrames >= 2) {
                                 resultDetectionArmed = false
                                 handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
                             }
                         } else {
+                            pendingOutcome = null
+                            pendingOutcomeFrames = 0
                             consecutiveNoResultFrames += 1
                             if (consecutiveNoResultFrames >= 3) {
                                 resultDetectionArmed = true
@@ -206,6 +218,7 @@ class ObservationForegroundService : LifecycleService() {
                     } catch (e: Exception) {
                         // Safe skip on frame drops
                     } finally {
+                        frameBitmap?.recycle()
                         image.close()
                     }
                 }
@@ -283,8 +296,9 @@ class ObservationForegroundService : LifecycleService() {
         imageReader?.close()
         imageReader = null
 
-        mediaProjection?.stop()
+        val projectionToStop = mediaProjection
         mediaProjection = null
+        projectionToStop?.stop()
 
         updateState {
             it.copy(
