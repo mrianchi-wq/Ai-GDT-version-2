@@ -79,12 +79,13 @@ class FloatingOverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             layoutType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = 24
-            y = 120
+            // Start near the top-right, leaving the game visible underneath.
+            gravity = Gravity.TOP or Gravity.END
+            x = (16 * resources.displayMetrics.density).toInt()
+            y = (80 * resources.displayMetrics.density).toInt()
         }
 
         // Enable Drag / Repositioning via top header and icon handle
@@ -103,9 +104,17 @@ class FloatingOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = initialX + (event.rawX - initialTouchX).toInt()
-                    params.y = initialY + (event.rawY - initialTouchY).toInt()
-                    windowManager?.updateViewLayout(overlayView, params)
+                    // With END gravity, moving right decreases the right-side offset.
+                    val metrics = resources.displayMetrics
+                    val maxX = (metrics.widthPixels - (overlayView?.width ?: 0)).coerceAtLeast(0)
+                    val maxY = (metrics.heightPixels - (overlayView?.height ?: 0)).coerceAtLeast(0)
+                    params.x = (initialX - (event.rawX - initialTouchX).toInt()).coerceIn(0, maxX)
+                    params.y = (initialY + (event.rawY - initialTouchY).toInt()).coerceIn(0, maxY)
+                    try {
+                        windowManager?.updateViewLayout(overlayView, params)
+                    } catch (_: IllegalArgumentException) {
+                        // The overlay may have been dismissed while a drag event was in flight.
+                    }
                     true
                 }
                 else -> false
@@ -234,12 +243,23 @@ class FloatingOverlayService : Service() {
             startService(stopIntent)
         }
 
-        windowManager?.addView(overlayView, params)
+        try {
+            windowManager?.addView(overlayView, params)
+        } catch (_: SecurityException) {
+            // Permission may have been revoked between the Activity check and addView.
+            stopSelf()
+            return
+        } catch (_: WindowManager.BadTokenException) {
+            stopSelf()
+            return
+        }
     }
 
     private fun observeCompanionState() {
         val recentOutcomes = ArrayDeque<Outcome>()
-        var lastRenderedRound = -1
+        // Do not mislabel the last pre-existing result as a new result when the
+        // overlay starts; only append outcomes observed after this overlay opens.
+        var lastRenderedRound = ObservationForegroundService.observationState.value.totalRoundsObserved
         stateCollectJob = scope.launch {
             ObservationForegroundService.observationState.collectLatest { state ->
                 overlayView?.let { view ->
@@ -353,7 +373,11 @@ class FloatingOverlayService : Service() {
     override fun onDestroy() {
         stateCollectJob?.cancel()
         if (overlayView != null) {
-            windowManager?.removeView(overlayView)
+            try {
+                windowManager?.removeView(overlayView)
+            } catch (_: IllegalArgumentException) {
+                // View was never attached or has already been removed.
+            }
             overlayView = null
         }
         ObservationForegroundService.updateState { it.copy(isOverlayShowing = false) }
