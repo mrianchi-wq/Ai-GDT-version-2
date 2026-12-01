@@ -51,6 +51,12 @@ This checklist is the release gate for the web application and Android companion
 - [ ] Run web production build, core tests, Android unit tests, and release APK/AAB build with passing CI.
 - [ ] Perform end-to-end testing on real devices and validate install, upgrade, uninstall, and data retention behavior.
 
+## P0 — Distribution and legal policy review
+
+- [ ] Obtain a documented review of whether Dragon/Tiger outcome analysis, OCR observation, live overlay, and directional suggestions constitute gambling support or companion functionality under Google Play policy. Current Play policy prohibits gambling/real-money-game support or companion functionality, including odds/performance tracking; do not submit to Google Play until this is resolved or the product scope is changed.
+- [ ] Review applicability of India's Promotion and Regulation of Online Gaming Act, 2025 and all relevant state rules before distributing the APK or web app in India.
+- [ ] Decide and document the intended launch channel (Google Play, private/internal distribution, or direct APK) and its corresponding compliance requirements.
+
 ## Product integrity
 
 AI GDT is an experimental Dragon vs Tiger statistical analysis tool. Historical patterns and empirical estimates do not establish an edge or predict independent random outcomes. The app must not claim guaranteed accuracy, guaranteed returns, or guaranteed predictions. It must not place bets, automate taps, or bypass platform protections.
