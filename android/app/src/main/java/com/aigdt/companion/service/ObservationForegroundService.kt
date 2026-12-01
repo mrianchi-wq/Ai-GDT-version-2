@@ -254,6 +254,7 @@ class ObservationForegroundService : LifecycleService() {
         updateState {
             it.copy(
                 lastDetectedOutcome = outcome,
+                lastAutoRecordedOutcome = outcome,
                 lastDetectionConfidence = confidence,
                 lastDetectionStatus = RecognitionStatus.CONFIRMED,
                 lastDetectionTimestampMs = System.currentTimeMillis(),
