@@ -6,8 +6,7 @@
       "displayName": "Lead Statistical Analyst",
       "role": "PUBLIC_ANALYST",
       "createdAt": "2026-10-12T15:10:31.707Z",
-      "lastActiveAt": "2026-10-12T15:10:31.707Z",
-      "sessionToken": "tok-public-analyst-default"
+      "lastActiveAt": "2026-10-12T15:10:31.707Z"
     },
     "usr-owner-admin-01": {
       "id": "usr-owner-admin-01",
@@ -15,8 +14,7 @@
       "displayName": "Laboratory Owner / Administrator",
       "role": "OWNER_ADMIN",
       "createdAt": "2026-10-12T15:10:31.707Z",
-      "lastActiveAt": "2026-10-12T15:47:48.541Z",
-      "sessionToken": "tok-owner-b60eb3bc4867032643b681de969061ae"
+      "lastActiveAt": "2026-10-12T15:47:48.541Z"
     }
   },
   "sessions": {
