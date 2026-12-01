@@ -554,13 +554,14 @@ export async function checkAdminKeyStatus(): Promise<{
 
 export async function setupAdminKey(
   email: string,
-  newAdminKey: string
+  newAdminKey: string,
+  setupToken: string
 ): Promise<{ user: UserProfile; token: string }> {
   const res = await apiRequest<{ user: UserProfile; token: string }>(
     '/api/auth/setup-admin-key',
     {
       method: 'POST',
-      body: JSON.stringify({ email, newAdminKey }),
+      body: JSON.stringify({ email, newAdminKey, setupToken }),
     }
   );
   saveStoredAuth(res.user, res.token);
