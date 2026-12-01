@@ -1873,7 +1873,7 @@ export function computeTenAnalyticalModules(
  *
  * CRITICAL REQUIREMENTS:
  * - Never claims 100% or absolute certainty
- * - Bounded within realistic Bayesian posterior intervals (max capped around 70-75%)
+ * - Emits normalized ensemble allocations; these are not calibrated event probabilities
  * - Shows limited evidence notice when sample is small
  * - Details module agreement and conflicts explicitly
  */
@@ -1889,7 +1889,7 @@ export function computeNextRoundAnalysis(
   contradictions: ContradictionPair[]
 ): NextRoundAnalysis {
   const n = core.totalRounds;
-  const disclaimer = 'Statistical signal only — not a guaranteed outcome.';
+  const disclaimer = 'Uncalibrated statistical model allocation only — not a calibrated event probability or guaranteed outcome.';
 
   // If session is completely empty or has under 3 rounds
   if (n < 3) {
@@ -2082,11 +2082,11 @@ export function computeNextRoundAnalysis(
   // Hard ceiling: NEVER claim 100% or absolute certainty
   const confidenceScore = Number(Math.min(85.0, Math.max(15.0, baseConf)).toFixed(1));
 
-  let confidenceLabel = `${confidenceScore}% Analytical Strength`;
+  let confidenceLabel = `${confidenceScore}% Analytical Strength (not calibrated probability)`;
   if (isEvidenceLimited) {
-    confidenceLabel = `${confidenceScore}% (Preliminary Sample — Evidence is limited)`;
+    confidenceLabel = `${confidenceScore}% Analytical Strength (limited sample; not calibrated probability)`;
   } else if (isConflicted) {
-    confidenceLabel = `${confidenceScore}% (Conflicted Evidence — Reduced Signal Strength)`;
+    confidenceLabel = `${confidenceScore}% Analytical Strength (conflicted evidence; not calibrated probability)`;
   }
 
   const evidenceLimitationNote = isEvidenceLimited
