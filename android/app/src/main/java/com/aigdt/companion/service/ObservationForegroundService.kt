@@ -19,6 +19,7 @@ import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.aigdt.companion.MainActivity
+import com.aigdt.companion.model.AnalysisStatus
 import com.aigdt.companion.model.CompanionObservationState
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
@@ -369,19 +370,48 @@ class ObservationForegroundService : LifecycleService() {
                 cardRecognitionMessage = cardStatusMessage,
                 cardHistoryDragonPct = cardHistoryDragonPct,
                 cardHistoryTigerPct = cardHistoryTigerPct,
-                cardHistoryTiePct = cardHistoryTiePct
+                cardHistoryTiePct = cardHistoryTiePct,
+                analysisStatus = AnalysisStatus.THINKING,
+                lastAnalysisDurationMs = 0L,
+                analysisDisclaimer = "Analysing Dragon, Tiger and Tie; comparing all 10 analytical modules."
             )
         }
 
-        // Send to AI GDT Backend Engine
+        // The backend runs the ten-module coordinator and returns the fresh
+        // three-way model allocation. The request is hard-limited to 7.5 seconds.
         lifecycleScope.launch {
-            apiClient.recordRound(
+            val analysisStartedAt = System.currentTimeMillis()
+            val snapshot = apiClient.recordRoundWithAnalysis(
                 sessionId = currentState.activeSessionId,
                 outcome = outcome,
                 source = RecordSource.OBSERVED,
                 recognitionStatus = RecognitionStatus.CONFIRMED,
-                confidence = confidence
+                confidence = confidence,
+                timeoutMs = 7500L
             )
+            val durationMs = System.currentTimeMillis() - analysisStartedAt
+            updateState { state ->
+                if (snapshot != null && durationMs < 8000L) {
+                    state.copy(
+                        stats = state.stats.copy(
+                            experimentalDragonEstimate = snapshot.dragonModelShare,
+                            experimentalTigerEstimate = snapshot.tigerModelShare,
+                            experimentalTieEstimate = snapshot.tieModelShare,
+                            estimateSampleExplanation = snapshot.disclaimer,
+                            isEvidenceLimited = snapshot.isEvidenceLimited
+                        ),
+                        analysisStatus = AnalysisStatus.READY_WAITING_FOR_TIMING,
+                        lastAnalysisDurationMs = durationMs,
+                        analysisDisclaimer = "${snapshot.disclaimer} Completed in ${durationMs} ms. Waiting for a reliable game countdown; this is not a timed final prediction."
+                    )
+                } else {
+                    state.copy(
+                        analysisStatus = AnalysisStatus.DELAYED,
+                        lastAnalysisDurationMs = durationMs,
+                        analysisDisclaimer = "No fresh analysis result returned within the 7.99-second limit. No new candidate is displayed."
+                    )
+                }
+            }
         }
     }
 
