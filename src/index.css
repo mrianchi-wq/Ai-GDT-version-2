@@ -67,12 +67,22 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(3, 7, 18, 0.76) 0%, rgba(3, 7, 18, 0.48) 48%, rgba(3, 7, 18, 0.30) 100%),
-    linear-gradient(180deg, rgba(3, 7, 18, 0.36) 0%, rgba(3, 7, 18, 0.12) 48%, rgba(3, 7, 18, 0.68) 100%);
+    linear-gradient(90deg, rgba(3, 7, 18, 0.50) 0%, rgba(3, 7, 18, 0.30) 48%, rgba(3, 7, 18, 0.18) 100%),
+    linear-gradient(180deg, rgba(3, 7, 18, 0.24) 0%, rgba(3, 7, 18, 0.08) 48%, rgba(3, 7, 18, 0.48) 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gdt-background-image {
     transition: none;
   }
+}
+
+
+/* Let the cinematic Dragon/Tiger artwork remain visible through standard workspace panels. */
+[class~="bg-[#0B1120]"] {
+  background-color: rgba(11, 17, 32, 0.62) !important;
+}
+
+[class~="bg-[#070B14]"] {
+  background-color: rgba(7, 11, 20, 0.52) !important;
 }
