@@ -168,7 +168,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner & Header */}
-      <div className="rounded-2xl border-2 border-amber-500/40 bg-gradient-to-b from-[#0F172A] via-[#0B1120] to-[#070B14] p-5 sm:p-6 shadow-xl shadow-black/50">
+      <div className="rounded-2xl border-2 border-amber-500/40 bg-gradient-to-b from-[#0F172A]/80 via-[#0B1120]/70 to-[#070B14]/60 p-5 sm:p-6 shadow-xl shadow-black/50">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-blue-600 to-amber-600 p-0.5 flex items-center justify-center shadow-md">
@@ -216,7 +216,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                 : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
             }`}
           >
-            Companion Console
+            Observation Controls
           </button>
           <button
             type="button"
@@ -227,7 +227,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                 : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
             }`}
           >
-            Learning Mode (30m+)
+            Learning Mode
           </button>
           <button
             type="button"
@@ -249,7 +249,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                 : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
             }`}
           >
-            Movable Floating Overlay (~20%)
+            Floating Overlay Preview (~20%)
           </button>
           <button
             type="button"
