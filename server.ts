@@ -2,6 +2,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { gzipSync } from 'zlib';
 import { createServer as createViteServer } from 'vite';
 import dotenv from 'dotenv';
 import {
@@ -1083,50 +1084,52 @@ async function startServer() {
     });
   });
 
-  // Secure read-only download endpoint for verified project backup archive
-  // Authenticated strictly via Authorization Bearer header or single-use ephemeral ticket
-  // NEVER exposes or accepts permanent credentials in the URL
+  // Generate a fresh, compressed database snapshot without exporting authentication secrets.
   app.get('/api/admin/backup/download', (req, res) => {
     const user = resolveUserFromRequest(req);
     const ticketId = (req.query.ticket as string) || '';
     const hasValidTicket = ticketId ? consumeDownloadTicket(ticketId, user.id) : false;
     const isOwner = user.role === 'OWNER_ADMIN';
 
-    // Strictly deny unauthenticated access or access with revoked keys
     if (!isOwner && !hasValidTicket) {
       res.status(403).json({
         error: 'ACCESS_DENIED',
-        message: 'Protected Laboratory Backup: Access restricted to authorized Owner/Admin.',
+        message: 'Protected Laboratory Backup: Access restricted to the authenticated Owner/Admin.',
       });
       return;
     }
 
-    const backupFile = '/backups/ai-gdt-backup-20261012_152241.tar.gz';
-    if (!fs.existsSync(backupFile)) {
-      res.status(404).json({
-        error: 'BACKUP_NOT_FOUND',
-        message: 'The requested backup archive could not be found on server.',
-      });
-      return;
-    }
-
-    const stat = fs.statSync(backupFile);
     recordAudit(
       user,
       'BACKUP_DOWNLOADED',
-      `Backup archive ai-gdt-backup-20261012_152241.tar.gz (${stat.size} bytes) downloaded safely via ${isOwner ? 'authenticated session' : 'single-use ticket'}.`
+      'Generated a compressed database snapshot with session credentials and password hashes excluded.'
     );
     saveDatabase(db);
 
-    res.setHeader('Content-Type', 'application/gzip');
-    res.setHeader(
-      'Content-Disposition',
-      'attachment; filename="ai-gdt-backup-20261012_152241.tar.gz"'
+    const safeUsers = Object.fromEntries(
+      Object.entries(db.users).map(([id, record]) => {
+        const { sessionToken: _sessionToken, passwordHash: _passwordHash, ...safeRecord } = record;
+        return [id, safeRecord];
+      })
     );
-    res.setHeader('Content-Length', stat.size);
+    const backupPayload = {
+      product: 'AI GDT',
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      database: {
+        ...db,
+        users: safeUsers,
+      },
+    };
+    const archive = gzipSync(Buffer.from(JSON.stringify(backupPayload, null, 2), 'utf8'));
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+
+    res.setHeader('Content-Type', 'application/gzip');
+    res.setHeader('Content-Disposition', `attachment; filename="ai-gdt-backup-${timestamp}.json.gz"`);
+    res.setHeader('Content-Length', archive.length);
     res.setHeader('Cache-Control', 'no-store, private');
-    const stream = fs.createReadStream(backupFile);
-    stream.pipe(res);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.end(archive);
   });
 
   if (process.env.NODE_ENV !== 'production') {
