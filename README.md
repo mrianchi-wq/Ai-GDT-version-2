@@ -33,6 +33,7 @@ Validation commands:
 npm run lint
 npm test
 npm run build
+npm run test:server
 ```
 
 ## Android development
