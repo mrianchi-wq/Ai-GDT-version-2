@@ -67,6 +67,9 @@ class ObservationForegroundService : LifecycleService() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var observationLoopJob: Job? = null
+    // Require the result banner to disappear for several frames before another result can be recorded.
+    private var resultDetectionArmed = true
+    private var consecutiveNoResultFrames = 0
 
     private val recognitionEngine = ResultRecognitionEngine()
     private val apiClient = AiGdtDataEngineClient()
@@ -122,8 +125,8 @@ class ObservationForegroundService : LifecycleService() {
         }, null)
 
         val metrics = resources.displayMetrics
-        val width = 720
-        val height = 1280
+        val width = metrics.widthPixels.coerceAtLeast(1)
+        val height = metrics.heightPixels.coerceAtLeast(1)
         val density = metrics.densityDpi
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
@@ -182,8 +185,16 @@ class ObservationForegroundService : LifecycleService() {
                         bitmap.recycle()
 
                         if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
-                            handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
+                            consecutiveNoResultFrames = 0
+                            if (resultDetectionArmed) {
+                                resultDetectionArmed = false
+                                handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
+                            }
                         } else {
+                            consecutiveNoResultFrames += 1
+                            if (consecutiveNoResultFrames >= 3) {
+                                resultDetectionArmed = true
+                            }
                             updateState {
                                 it.copy(
                                     lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
@@ -204,11 +215,6 @@ class ObservationForegroundService : LifecycleService() {
     private fun handleDetectedOutcome(outcome: Outcome, confidence: Float) {
         val currentState = _observationState.value
         // Avoid duplicate spam if same outcome detected within 4 seconds
-        val timeSinceLast = System.currentTimeMillis() - currentState.lastDetectionTimestampMs
-        if (currentState.lastDetectedOutcome == outcome && timeSinceLast < 4000L) {
-            return
-        }
-
         val newRounds = currentState.totalRoundsObserved + 1
         val curStats = currentState.stats
         val newD = curStats.dragonCount + (if (outcome == Outcome.DRAGON) 1 else 0)
