@@ -33,6 +33,8 @@ jobs:
         run: npm test
       - name: Production web build
         run: npm run build
+      - name: Backend authentication and isolation smoke tests
+        run: npm run test:server
 
   android:
     name: Android companion debug build
