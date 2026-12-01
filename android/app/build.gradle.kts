@@ -3,6 +3,17 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val releaseStoreFilePath = System.getenv("AI_GDT_RELEASE_STORE_FILE")
+val releaseStorePasswordValue = System.getenv("AI_GDT_RELEASE_STORE_PASSWORD")
+val releaseKeyAliasValue = System.getenv("AI_GDT_RELEASE_KEY_ALIAS")
+val releaseKeyPasswordValue = System.getenv("AI_GDT_RELEASE_KEY_PASSWORD")
+val releaseSigningConfigured = listOf(
+    releaseStoreFilePath,
+    releaseStorePasswordValue,
+    releaseKeyAliasValue,
+    releaseKeyPasswordValue
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.aigdt.companion"
     compileSdk = 36
@@ -20,8 +31,22 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = file(releaseStoreFilePath!!)
+                storePassword = releaseStorePasswordValue
+                keyAlias = releaseKeyAliasValue
+                keyPassword = releaseKeyPasswordValue
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
