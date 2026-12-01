@@ -113,7 +113,7 @@ data class CompanionObservationState(
     val backendUrl: String = "http://10.0.2.2:3000",
     val isConnectedToEngine: Boolean = false,
     val stats: CompanionSessionStats = CompanionSessionStats(),
-    val learningMode: LearningModeState = LearningModeState()
+    val learningMode: LearningModeState = LearningModeState(),
     val lastDragonCardLabel: String? = null,
     val lastTigerCardLabel: String? = null,
     val cardRoundsRecorded: Int = 0,
