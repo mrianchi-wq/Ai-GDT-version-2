@@ -49,11 +49,11 @@ class ResultRecognitionEngine {
     companion object {
         private val resultLinePatterns = listOf(
             Regex(
-                """^\s*(?:ROUND\s+)?(?:RESULT|WINNER|WINNING\s+SIDE)\s*[:\-]\s*(DRAGON|TIGER|TIE|DRAW)\b.*$""",
+                """\b(?:ROUND\s+)?(?:RESULT|WINNER|WINNING\s+SIDE)\s*[:\-]\s*(DRAGON|TIGER|TIE|DRAW)\b""",
                 RegexOption.IGNORE_CASE
             ),
             Regex(
-                """^\s*(DRAGON|TIGER|TIE|DRAW)\s+(?:WINS?|WON|IS\s+THE\s+WINNER)\b.*$""",
+                """\b(DRAGON|TIGER|TIE|DRAW)\s+(?:WINS?|WON|IS\s+THE\s+WINNER)\b""",
                 RegexOption.IGNORE_CASE
             )
         )
@@ -67,9 +67,9 @@ class ResultRecognitionEngine {
             val matches = text.uppercase(Locale.ROOT)
                 .lineSequence()
                 .mapNotNull { line ->
-                    resultLinePatterns.firstNotNullOfOrNull { pattern ->
-                        pattern.find(line)?.groupValues?.getOrNull(1)
-                    }
+                    resultLinePatterns.flatMap { pattern ->
+                        pattern.findAll(line).mapNotNull { it.groupValues.getOrNull(1) }.toList()
+                    }.firstOrNull()
                 }
                 .map { token -> if (token == "DRAW") "TIE" else token }
                 .toSet()

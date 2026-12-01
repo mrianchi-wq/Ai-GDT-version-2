@@ -37,6 +37,12 @@ class ResultRecognitionEngineTest {
         assertEquals(RecognitionStatus.INSUFFICIENT_DATA, result.status)
     }
 
+    @Test fun rejectsConflictingResultsOnTheSameLine() {
+        val result = ResultRecognitionEngine.parseOutcomeFromText("RESULT: DRAGON; WINNER: TIGER")
+        assertNull(result.outcome)
+        assertEquals(RecognitionStatus.INSUFFICIENT_DATA, result.status)
+    }
+
     @Test fun acceptsRepeatedEquivalentTieLabelsWithoutInventingConfidence() {
         val result = ResultRecognitionEngine.parseOutcomeFromText("RESULT: TIE\nWINNER: DRAW")
         assertEquals(Outcome.TIE, result.outcome)

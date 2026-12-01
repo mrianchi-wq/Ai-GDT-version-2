@@ -286,13 +286,25 @@ class FloatingOverlayService : Service() {
             val state = ObservationForegroundService.observationState.value
             when (state.observationStatus) {
                 ObservationStatus.OBSERVING -> {
-                    ObservationForegroundService.updateState { it.copy(observationStatus = ObservationStatus.PAUSED) }
+                    val pauseIntent = Intent(this, ObservationForegroundService::class.java).apply {
+                        action = ObservationForegroundService.ACTION_PAUSE
+                    }
+                    startService(pauseIntent)
                 }
                 ObservationStatus.PAUSED -> {
-                    ObservationForegroundService.updateState { it.copy(observationStatus = ObservationStatus.OBSERVING) }
+                    val resumeIntent = Intent(this, ObservationForegroundService::class.java).apply {
+                        action = ObservationForegroundService.ACTION_RESUME
+                    }
+                    startService(resumeIntent)
                 }
                 ObservationStatus.STOPPED -> {
-                    // Requires media projection start from Activity if not running
+                    // Android requires the MediaProjection consent flow to be launched
+                    // from an Activity, so return the user to AI GDT to start observation.
+                    startActivity(
+                        Intent(this, MainActivity::class.java).addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                    )
                 }
             }
         }
@@ -340,7 +352,11 @@ class FloatingOverlayService : Service() {
                         ObservationStatus.PAUSED -> "OBSERVING: PAUSED"
                         ObservationStatus.STOPPED -> "OBSERVING: OFF"
                     }
-                    pauseResumeBtn.text = if (state.observationStatus == ObservationStatus.PAUSED) "RESUME" else "PAUSE"
+                    pauseResumeBtn.text = when (state.observationStatus) {
+                        ObservationStatus.OBSERVING -> "PAUSE"
+                        ObservationStatus.PAUSED -> "RESUME"
+                        ObservationStatus.STOPPED -> "OPEN APP"
+                    }
 
                     // 2. Learning Mode State
                     if (state.learningMode.isEnabled) {
