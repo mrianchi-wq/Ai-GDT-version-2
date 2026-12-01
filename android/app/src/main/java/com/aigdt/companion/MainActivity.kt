@@ -87,6 +87,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
 
+        val settings = getSharedPreferences("ai_gdt_companion_settings", Context.MODE_PRIVATE)
+        val defaultBackend = if (BuildConfig.DEBUG) "http://10.0.2.2:3000" else ""
+        val savedBackend = settings.getString("backendUrl", defaultBackend) ?: defaultBackend
+        val savedSession = settings.getString(
+            "sessionId",
+            ObservationForegroundService.observationState.value.activeSessionId
+        ) ?: ObservationForegroundService.observationState.value.activeSessionId
+        ObservationForegroundService.updateState {
+            it.copy(backendUrl = savedBackend, activeSessionId = savedSession)
+        }
+        apiClient.updateBaseUrl(savedBackend)
+
         setContent {
             val state by ObservationForegroundService.observationState.collectAsState()
             val coroutineScope = rememberCoroutineScope()
@@ -247,11 +259,34 @@ class MainActivity : ComponentActivity() {
                                 currentBackend = state.backendUrl,
                                 currentSession = state.activeSessionId,
                                 onUpdateSettings = { url, ses ->
-                                    ObservationForegroundService.updateState {
-                                        it.copy(backendUrl = url, activeSessionId = ses)
+                                    val normalizedUrl = url.trim().trimEnd('/')
+                                    val isSecureEndpoint = normalizedUrl.isBlank() ||
+                                        normalizedUrl.startsWith("https://") ||
+                                        (BuildConfig.DEBUG && normalizedUrl.startsWith("http://"))
+                                    if (!isSecureEndpoint) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Production backend URLs must use HTTPS.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } else if (ses.isBlank()) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Enter a valid active session ID.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        getSharedPreferences("ai_gdt_companion_settings", Context.MODE_PRIVATE)
+                                            .edit()
+                                            .putString("backendUrl", normalizedUrl)
+                                            .putString("sessionId", ses.trim())
+                                            .apply()
+                                        ObservationForegroundService.updateState {
+                                            it.copy(backendUrl = normalizedUrl, activeSessionId = ses.trim())
+                                        }
+                                        apiClient.updateBaseUrl(normalizedUrl)
+                                        Toast.makeText(this@MainActivity, "Settings saved securely on this device", Toast.LENGTH_SHORT).show()
                                     }
-                                    apiClient.updateBaseUrl(url)
-                                    Toast.makeText(this@MainActivity, "Settings updated", Toast.LENGTH_SHORT).show()
                                 }
                             )
                         }
