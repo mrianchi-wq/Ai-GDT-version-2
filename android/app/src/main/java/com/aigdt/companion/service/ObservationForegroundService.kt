@@ -87,7 +87,7 @@ class ObservationForegroundService : LifecycleService() {
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
                 val dataIntent = intent.getParcelableExtra<Intent>(EXTRA_DATA_INTENT)
                 val sessionId = intent.getStringExtra(EXTRA_SESSION_ID) ?: "GDT-SES-1001"
-                val backendUrl = intent.getStringExtra(EXTRA_BACKEND_URL) ?: "http://10.0.2.2:3000"
+                val backendUrl = intent.getStringExtra(EXTRA_BACKEND_URL) ?: if (BuildConfig.DEBUG) "http://10.0.2.2:3000" else ""
 
                 apiClient.updateBaseUrl(backendUrl)
                 updateState { it.copy(activeSessionId = sessionId, backendUrl = backendUrl) }
