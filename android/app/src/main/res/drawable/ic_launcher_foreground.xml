@@ -4,26 +4,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer analytical hexagon frame -->
-    <path
-        android:pathData="M54,25L79,39.5L79,68.5L54,83L29,68.5L29,39.5Z"
-        android:strokeWidth="2.5"
-        android:strokeColor="#334155"
-        android:fillColor="#0B1220" />
-    <!-- Dragon side analytical arc/chevron (Amber) -->
-    <path
-        android:fillColor="#F59E0B"
-        android:pathData="M34,43L48,54L34,65L38.5,68.5L51,58.5L51,49.5L38.5,39.5Z" />
-    <!-- Tiger side analytical arc/chevron (Electric Blue) -->
-    <path
-        android:fillColor="#3B82F6"
-        android:pathData="M74,43L60,54L74,65L69.5,68.5L57,58.5L57,49.5L69.5,39.5Z" />
-    <!-- Central AI GDT equilibrium diamond (Cyan) -->
-    <path
-        android:fillColor="#38BDF8"
-        android:pathData="M54,44L61,54L54,64L47,54Z" />
-    <!-- Core precision highlight -->
-    <path
-        android:fillColor="#F8FAFC"
-        android:pathData="M54,49.5L57,54L54,58.5L51,54Z" />
+    <path android:fillColor="#0B1220" android:pathData="M54,8A46,46 0 1,1 53.99,8Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#D69E36" android:strokeWidth="1.5" android:pathData="M54,12A42,42 0 1,1 53.99,12Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#334155" android:strokeWidth="1" android:pathData="M54,18A36,36 0 1,1 53.99,18Z" />
+    <path android:fillColor="#2563EB" android:pathData="M23,47 C20,39 25,30 33,27 L28,17 L41,24 C47,26 51,31 52,37 L57,42 L51,47 L54,52 L45,54 L42,64 L35,60 L31,53 L25,54 Z" />
+    <path android:fillColor="#60A5FA" android:pathData="M30,29 L25,21 L37,27 L42,34 L35,33 Z" />
+    <path android:fillColor="#DBEAFE" android:pathData="M45,38a2,2 0 1,1 -4,0a2,2 0 1,1 4,0" />
+    <path android:fillColor="#1D4ED8" android:pathData="M25,48 L18,44 L27,42 L32,46 Z" />
+    <path android:fillColor="#D97706" android:pathData="M85,47 C88,39 83,30 75,27 L80,17 L67,24 C61,26 57,31 56,37 L51,42 L57,47 L54,52 L63,54 L66,64 L73,60 L77,53 L83,54 Z" />
+    <path android:fillColor="#FBBF24" android:pathData="M78,29 L83,21 L71,27 L66,34 L73,33 Z" />
+    <path android:fillColor="#FEF3C7" android:pathData="M63,38a2,2 0 1,0 4,0a2,2 0 1,0 -4,0" />
+    <path android:fillColor="#78350F" android:pathData="M74,34 L81,38 L76,40 Z" />
+    <path android:fillColor="#78350F" android:pathData="M71,43 L80,47 L74,49 Z" />
+    <path android:fillColor="#78350F" android:pathData="M68,52 L75,56 L69,57 Z" />
+    <path android:fillColor="#F8FAFC" android:pathData="M54,35 L58,48 L70,54 L58,60 L54,73 L50,60 L38,54 L50,48 Z" />
+    <path android:fillColor="#F59E0B" android:pathData="M54,42 L57,52 L66,54 L57,57 L54,67 L51,57 L42,54 L51,52 Z" />
 </vector>

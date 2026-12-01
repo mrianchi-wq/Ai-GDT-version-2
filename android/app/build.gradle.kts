@@ -7,6 +7,8 @@ val releaseStoreFile = System.getenv("AI_GDT_RELEASE_STORE_FILE")
 val releaseStorePassword = System.getenv("AI_GDT_RELEASE_STORE_PASSWORD")
 val releaseKeyAlias = System.getenv("AI_GDT_RELEASE_KEY_ALIAS")
 val releaseKeyPassword = System.getenv("AI_GDT_RELEASE_KEY_PASSWORD")
+val releaseVersionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
+val releaseVersionName = providers.gradleProperty("appVersionName").orNull ?: "1.0.0"
 val hasReleaseSigning = listOf(
     releaseStoreFile,
     releaseStorePassword,
@@ -22,8 +24,8 @@ android {
         applicationId = "com.aigdt.companion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

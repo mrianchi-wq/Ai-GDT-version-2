@@ -355,7 +355,7 @@ class ObservationForegroundService : LifecycleService() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("AI GDT Observation Companion")
+            .setContentTitle("AI GDT · Dragon vs Tiger")
             .setContentText(statusText)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentIntent(pendingIntent)
