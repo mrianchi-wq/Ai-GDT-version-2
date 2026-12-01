@@ -55,8 +55,17 @@ async function jsonRequest(path, { token, method = 'GET', body, headers = {} } =
 try {
   await waitForServer();
 
+  const healthSecurityResponse = await jsonRequest('/api/health');
+  assert.equal(healthSecurityResponse.status, 200);
+  assert.equal(healthSecurityResponse.headers.get('x-powered-by'), null);
+  assert.equal(healthSecurityResponse.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(healthSecurityResponse.headers.get('x-frame-options'), 'DENY');
+  assert.equal(healthSecurityResponse.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(healthSecurityResponse.headers.get('cache-control') || '', /no-store/);
+
   const firstGuestResponse = await jsonRequest('/api/auth/me');
   assert.equal(firstGuestResponse.status, 200);
+  assert.match(firstGuestResponse.headers.get('cache-control') || '', /no-store/);
   const firstGuest = await firstGuestResponse.json();
   assert.ok(firstGuest.token);
   assert.ok(firstGuest.user.id);
