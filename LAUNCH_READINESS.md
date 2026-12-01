@@ -1,0 +1,49 @@
+# AI GDT Version 2 — Launch Readiness
+
+This checklist is the release gate for the web application and Android companion. A successful debug build alone does not mean the app is ready for public launch.
+
+## Work completed in the launch-hardening branch
+
+- [x] Added a dedicated `launch-hardening/ocr-recognition` branch; `main` remains unchanged.
+- [x] Replaced substring-based OCR guesses (`HU`, `HE`, `LONG`) with conservative whole-word result parsing.
+- [x] Added JVM unit tests for Dragon, Tiger, Tie/Draw, ambiguous labels, false-positive fragments, and CJK labels.
+- [x] Changed automatic OCR de-duplication so a persistent result on screen cannot be counted again every four seconds. Consecutive identical results require manual confirmation because OCR alone cannot identify a round boundary.
+- [x] Added GitHub Actions checks for web tests/build and Android debug build/unit tests.
+- [x] Repaired the POSIX and Windows Gradle launcher invocation to call `org.gradle.wrapper.GradleWrapperMain` from the wrapper classpath.
+
+## Release blockers — must be closed before public launch
+
+### P0 — Authentication and account isolation
+
+- [ ] `resolveUserFromRequest` currently accepts `x-gdt-user-id` as an identity fallback for non-owner users. User identity must be derived from a valid authenticated session only.
+- [ ] Email-only analyst login does not prove control of the email address. Add verified sign-in (for example, an established identity provider or verified email flow) before storing private user sessions.
+- [ ] The initial database seed contains shared/default analyst identity behavior. Replace shared guest identity with isolated guest sessions or require sign-in.
+- [ ] Remove the fixed owner session-token fallback in server initialization. Owner sessions must only be created after successful owner-key verification and use cryptographically random tokens.
+- [ ] First-time owner-key setup must require a separate one-time deployment bootstrap secret; a publicly known owner email alone is not proof of ownership.
+- [ ] Add login and owner-key rate limiting, lockout/backoff, session expiry, and revocation.
+- [ ] Replace fast SHA-256 password/key hashing with a password-hardening KDF such as scrypt or Argon2id, with a versioned migration strategy.
+
+### P0 — Android observation reliability
+
+- [ ] Add a user-selected capture region / calibration flow. Whole-screen OCR may see multiple outcome labels in menus, history, and game UI; ambiguous captures must remain `INSUFFICIENT_DATA`.
+- [ ] Add an explicit round-boundary strategy. OCR must not silently infer a new round from the same persistent result label.
+- [ ] Verify observation, pause, resume, stop, MediaProjection revocation, overlay permission denial, and device rotation on real Android devices.
+- [ ] Verify capture image dimensions and memory handling across different screen sizes and densities.
+
+### P1 — Production deployment and release
+
+- [ ] Configure a production HTTPS API origin; the Android emulator default `10.0.2.2:3000` is development-only.
+- [ ] Configure production database backups, restore testing, retention, and access controls.
+- [ ] Complete privacy policy, terms, consent, and data-safety disclosures for screen capture and stored session data.
+- [ ] Configure app signing using a founder-controlled keystore and secure CI secrets. Never commit signing keys or passwords.
+- [ ] Set final application ID, version code/name, launcher assets, and release build configuration.
+- [ ] Run web production build, core tests, Android unit tests, and release APK/AAB build with passing CI.
+- [ ] Perform end-to-end testing on real devices and validate install, upgrade, uninstall, and data retention behavior.
+
+## Product integrity
+
+AI GDT is an experimental Dragon vs Tiger statistical analysis tool. Historical patterns and empirical estimates do not establish an edge or predict independent random outcomes. The app must not claim guaranteed accuracy, guaranteed returns, or guaranteed predictions. It must not place bets, automate taps, or bypass platform protections.
+
+## Current release status
+
+**Not approved for public launch yet.** The authentication/account-isolation and observation-reliability blockers above must be resolved and verified first. The current CI pipeline is being brought online; passing CI is required before preparing a signed release.
