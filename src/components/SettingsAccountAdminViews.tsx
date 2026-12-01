@@ -641,7 +641,7 @@ export const ProtectedAdminView: React.FC<ProtectedAdminViewProps> = ({
                 pattern="[0-9]{6}"
                 required
                 value={recoveryCode}
-                onChange={(e) => setRecoveryCode(e.target.value.replace(/\\D/g, '').slice(0, 6))}
+                onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 className="w-full min-h-[48px] rounded-xl border border-slate-800 bg-[#070B14] px-3.5 py-2 text-center text-lg tracking-[0.5em] text-white font-mono focus:outline-none focus:border-amber-500"
               />
             </div>
