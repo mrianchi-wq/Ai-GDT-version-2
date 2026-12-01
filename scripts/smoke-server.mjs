@@ -139,7 +139,7 @@ try {
     { token: ownerLogin.token }
   );
   assert.equal(backupResponse.status, 200);
-  assert.match(backupResponse.headers.get('content-disposition') || '', /ai-gdt-backup-.*\\.json\\.gz/);
+    assert.match(backupResponse.headers.get('content-disposition') || '', /ai-gdt-backup-.*\x2ejson\x2egz/);
   const compressed = Buffer.from(await backupResponse.arrayBuffer());
   const backupText = gunzipSync(compressed).toString('utf8');
   const backup = JSON.parse(backupText);
