@@ -602,7 +602,7 @@ export async function downloadBackupArchive(): Promise<void> {
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'ai-gdt-backup-20261012_152241.tar.gz';
+  a.download = 'ai-gdt-backup.json.gz';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
