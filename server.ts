@@ -153,6 +153,7 @@ interface DatabaseSchema {
   sessions: Record<string, SessionData>;
   globalBaselineConfig: AnalysisConfig;
   auditLogs: AuditLogEntry[];
+  authVersion?: number;
 }
 
 function createSeedSession(userId: string): SessionData {
@@ -198,6 +199,10 @@ function createSeedSession(userId: string): SessionData {
   return session;
 }
 
+function createSessionToken(role: 'owner' | 'analyst'): string {
+  return `tok-${role}-${crypto.randomBytes(32).toString('hex')}`;
+}
+
 function loadDatabase(): DatabaseSchema {
   try {
     if (!fs.existsSync(DATA_DIR)) {
@@ -207,6 +212,25 @@ function loadDatabase(): DatabaseSchema {
       const raw = fs.readFileSync(DB_FILE, 'utf-8');
       const parsed = JSON.parse(raw) as DatabaseSchema;
       if (parsed && parsed.users && parsed.sessions) {
+        // One-time credential rotation for the public-repository seed database.
+        // This invalidates any session tokens that may have been committed before
+        // the repository was hardened, then persists the new random tokens.
+        if (parsed.authVersion !== 2) {
+          for (const user of Object.values(parsed.users)) {
+            user.sessionToken = createSessionToken(user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
+          }
+          parsed.authVersion = 2;
+          saveDatabase(parsed);
+        } else {
+          let changed = false;
+          for (const user of Object.values(parsed.users)) {
+            if (!user.sessionToken) {
+              user.sessionToken = createSessionToken(user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
+              changed = true;
+            }
+          }
+          if (changed) saveDatabase(parsed);
+        }
         return parsed;
       }
     }
@@ -221,6 +245,7 @@ function loadDatabase(): DatabaseSchema {
   const seedSession = createSeedSession(defaultUserId);
 
   const initialDb: DatabaseSchema = {
+    authVersion: 2,
     users: {
       [defaultUserId]: {
         id: defaultUserId,
@@ -229,7 +254,7 @@ function loadDatabase(): DatabaseSchema {
         role: 'PUBLIC_ANALYST',
         createdAt: now,
         lastActiveAt: now,
-        sessionToken: 'tok-public-analyst-default',
+        sessionToken: createSessionToken('analyst'),
       },
       [ownerUserId]: {
         id: ownerUserId,
@@ -238,7 +263,7 @@ function loadDatabase(): DatabaseSchema {
         role: 'OWNER_ADMIN',
         createdAt: now,
         lastActiveAt: now,
-        sessionToken: 'tok-owner-admin-verified',
+        sessionToken: createSessionToken('owner'),
       },
     },
     sessions: {
@@ -292,7 +317,6 @@ function recordAudit(user: UserProfile, action: string, details: string) {
 
 function resolveUserFromRequest(req: Request): UserProfile {
   const authHeader = req.headers.authorization;
-  const userIdHeader = req.headers['x-gdt-user-id'] as string | undefined;
 
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
@@ -310,40 +334,16 @@ function resolveUserFromRequest(req: Request): UserProfile {
     }
   }
 
-  if (userIdHeader && db.users[userIdHeader]) {
-    const u = db.users[userIdHeader];
-    if (u.role === 'OWNER_ADMIN') {
-      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-      if (token !== u.sessionToken) {
-        const fallback = db.users['usr-public-analyst-01'];
-        return {
-          id: fallback.id,
-          email: fallback.email,
-          displayName: fallback.displayName,
-          role: 'PUBLIC_ANALYST',
-          createdAt: fallback.createdAt,
-          lastActiveAt: fallback.lastActiveAt,
-        };
-      }
-    }
-    return {
-      id: u.id,
-      email: u.email,
-      displayName: u.displayName,
-      role: u.role,
-      createdAt: u.createdAt,
-      lastActiveAt: u.lastActiveAt,
-    };
-  }
-
-  const def = db.users['usr-public-analyst-01'];
+  // Never trust a caller-supplied user ID as authentication. Invalid or missing
+  // bearer tokens receive only the public analyst identity.
+  const fallback = db.users['usr-public-analyst-01'];
   return {
-    id: def.id,
-    email: def.email,
-    displayName: def.displayName,
-    role: def.role,
-    createdAt: def.createdAt,
-    lastActiveAt: def.lastActiveAt,
+    id: fallback.id,
+    email: fallback.email,
+    displayName: fallback.displayName,
+    role: 'PUBLIC_ANALYST',
+    createdAt: fallback.createdAt,
+    lastActiveAt: fallback.lastActiveAt,
   };
 }
 
