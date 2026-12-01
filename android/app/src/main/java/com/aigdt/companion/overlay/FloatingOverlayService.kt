@@ -330,6 +330,21 @@ class FloatingOverlayService : Service() {
                         }
                     }
 
+                    // Keep card-learning feedback inside the existing disclaimer line;
+                    // preserve the established overlay layout and controls.
+                    val cardNote = if (
+                        state.cardRoundsRecorded > 0 &&
+                        state.lastDragonCardLabel != null &&
+                        state.lastTigerCardLabel != null
+                    ) {
+                        " · Cards D:${state.lastDragonCardLabel} T:${state.lastTigerCardLabel} · Verified ${state.cardRoundsRecorded}"
+                    } else if (state.cardRoundsRecorded > 0) {
+                        " · Verified card rounds: ${state.cardRoundsRecorded}"
+                    } else {
+                        ""
+                    }
+                    estimateDisclaimer.text = estimateDisclaimer.text.toString() + cardNote
+
                     // 6. Minimized summary
                     miniSummary.text = "AI GDT · R#$rounds · D:${stats.dragonCount} T:${stats.tigerCount}"
                 }
