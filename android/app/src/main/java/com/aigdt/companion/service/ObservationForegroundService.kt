@@ -26,6 +26,13 @@ import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.recognition.ResultRecognitionEngine
+import com.aigdt.companion.recognition.CardRecognitionEngine
+import com.aigdt.companion.recognition.CardRoundRecord
+import com.aigdt.companion.recognition.CardRoundStore
+import com.aigdt.companion.recognition.CardSide
+import com.aigdt.companion.recognition.GameCardCropper
+import com.aigdt.companion.recognition.PlayingCard
+import com.aigdt.companion.recognition.YonoDragonTigerPortraitProfile
 import com.aigdt.companion.recognition.HistoryStripRoundGate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -70,6 +77,8 @@ class ObservationForegroundService : LifecycleService() {
     private var observationLoopJob: Job? = null
 
     private val recognitionEngine = ResultRecognitionEngine()
+    private val cardRecognitionEngine = CardRecognitionEngine()
+    private val cardRoundStore by lazy { CardRoundStore(applicationContext) }
     private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
 
     override fun onCreate() {
@@ -205,7 +214,8 @@ class ObservationForegroundService : LifecycleService() {
                                 handleDetectedOutcome(
                                     observationResult.outcome,
                                     observationResult.confidence,
-                                    observationResult.rawText.takeIf { it.startsWith("HISTORY:") }
+                                    observationResult.rawText.takeIf { it.startsWith("HISTORY:") },
+                                    bitmap
                                 )
                             } else {
                                 updateState {
@@ -229,10 +239,11 @@ class ObservationForegroundService : LifecycleService() {
         }
     }
 
-    private fun handleDetectedOutcome(
+    private suspend fun handleDetectedOutcome(
         outcome: Outcome,
         confidence: Float,
-        historySignature: String?
+        historySignature: String?,
+        frameBitmap: Bitmap
     ) {
         val currentState = _observationState.value
         // For compact history strips, a changed sequence is evidence that the
@@ -251,6 +262,51 @@ class ObservationForegroundService : LifecycleService() {
         }
 
         val newRounds = currentState.totalRoundsObserved + 1
+
+        // Recognize card faces only after the history strip indicates a new round.
+        // A card round is trusted only when both cards parse and their rank
+        // comparison agrees with the independently recognized history outcome.
+        val dragonCrop = GameCardCropper.crop(
+            frameBitmap,
+            YonoDragonTigerPortraitProfile.dragonCard
+        )
+        val tigerCrop = GameCardCropper.crop(
+            frameBitmap,
+            YonoDragonTigerPortraitProfile.tigerCard
+        )
+        val dragonRecognition = try {
+            cardRecognitionEngine.recognizeCardCrop(dragonCrop)
+        } finally {
+            dragonCrop.recycle()
+        }
+        val tigerRecognition = try {
+            cardRecognitionEngine.recognizeCardCrop(tigerCrop)
+        } finally {
+            tigerCrop.recycle()
+        }
+
+        val dragonCard = dragonRecognition.card
+        val tigerCard = tigerRecognition.card
+        val cardRoundId = historySignature ?: "${currentState.activeSessionId}-round-$newRounds"
+        val verifiedCardRecord = if (dragonCard != null && tigerCard != null) {
+            CardRoundRecord(
+                roundId = cardRoundId,
+                dragonCard = dragonCard,
+                tigerCard = tigerCard,
+                timestampMs = System.currentTimeMillis(),
+                source = RecordSource.OBSERVED
+            ).takeIf { it.outcome == outcome }
+        } else null
+
+        val cardRecordAdded = verifiedCardRecord?.let { cardRoundStore.addIfAbsent(it) } ?: false
+        val cardStatusMessage = when {
+            dragonCard == null || tigerCard == null ->
+                "Card OCR incomplete; outcome recorded without card details"
+            verifiedCardRecord == null ->
+                "Card ranks disagree with history result; card round not saved"
+            else -> "Both cards verified against history result"
+        }
+        val cardRoundsCount = cardRoundStore.readAll().size
         val curStats = currentState.stats
         val newD = curStats.dragonCount + (if (outcome == Outcome.DRAGON) 1 else 0)
         val newT = curStats.tigerCount + (if (outcome == Outcome.TIGER) 1 else 0)
@@ -294,7 +350,11 @@ class ObservationForegroundService : LifecycleService() {
                 lastDetectionTimestampMs = System.currentTimeMillis(),
                 totalRoundsObserved = newRounds,
                 stats = updatedStats,
-                learningMode = updatedLearning
+                learningMode = updatedLearning,
+                lastDragonCardLabel = dragonCard?.let(::formatCardLabel),
+                lastTigerCardLabel = tigerCard?.let(::formatCardLabel),
+                cardRoundsRecorded = cardRoundsCount,
+                cardRecognitionMessage = cardStatusMessage
             )
         }
 
@@ -308,6 +368,23 @@ class ObservationForegroundService : LifecycleService() {
                 confidence = confidence
             )
         }
+    }
+
+    private fun formatCardLabel(card: PlayingCard): String {
+        val rank = when (card.rank.name) {
+            "ACE" -> "A"
+            "JACK" -> "J"
+            "QUEEN" -> "Q"
+            "KING" -> "K"
+            else -> card.rank.strength.toString()
+        }
+        val suit = when (card.suit.name) {
+            "SPADES" -> "♠"
+            "HEARTS" -> "♥"
+            "DIAMONDS" -> "♦"
+            else -> "♣"
+        }
+        return rank + suit
     }
 
     private fun stopObservation() {
@@ -386,6 +463,7 @@ class ObservationForegroundService : LifecycleService() {
     override fun onDestroy() {
         stopObservation()
         recognitionEngine.release()
+        cardRecognitionEngine.release()
         super.onDestroy()
     }
 }
