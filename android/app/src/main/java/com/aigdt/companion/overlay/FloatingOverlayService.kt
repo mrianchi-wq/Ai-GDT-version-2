@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
+import android.content.pm.ServiceInfo
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
@@ -21,6 +22,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.aigdt.companion.MainActivity
 import com.aigdt.companion.R
 import com.aigdt.companion.model.ObservationStatus
@@ -78,7 +80,7 @@ class FloatingOverlayService : Service() {
         }
         // Keep the user-requested overlay alive while another app is in the foreground.
         apiClient.updateBaseUrl(ObservationForegroundService.observationState.value.backendUrl)
-        startForeground(NOTIFICATION_ID, buildNotification())
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
 
         if (!Settings.canDrawOverlays(this)) {
             stopSelf(startId)
