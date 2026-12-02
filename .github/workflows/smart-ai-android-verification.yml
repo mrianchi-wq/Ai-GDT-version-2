@@ -36,19 +36,18 @@ jobs:
         with:
           packages: 'platforms;android-34 build-tools;34.0.0 platform-tools'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.4
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v3
+        with:
+          gradle-version: '8.4'
 
       - name: Run Smart AI unit tests
         working-directory: android
-        run: bash ./gradlew --no-daemon testDebugUnitTest
+        run: gradle --no-daemon testDebugUnitTest
 
       - name: Assemble Android debug APK
         working-directory: android
-        run: bash ./gradlew --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug
 
       - name: Verify APK exists and is non-empty
         shell: bash
