@@ -212,7 +212,7 @@ class FloatingOverlayService : Service() {
                             ),
                             analysisStatus = AnalysisStatus.READY_WAITING_FOR_TIMING,
                             lastAnalysisDurationMs = durationMs,
-                            analysisDisclaimer = "${snapshot.disclaimer} Completed in ${durationMs} ms. Waiting for a reliable game countdown; this is not a timed final prediction."
+                            analysisDisclaimer = "${snapshot.disclaimer} Completed in ${durationMs} ms. The leading model signal is shown automatically; it is not a guaranteed result or calibrated probability."
                         )
                     } else {
                         current.copy(
@@ -354,10 +354,10 @@ class FloatingOverlayService : Service() {
                             estimateHeader.text = if (state.learningMode.isEnabled) {
                                 "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
                             } else {
-                                "ANALYSIS READY · WAITING FOR TIMING"
+                                "AUTO SUGGESTION · ANALYSIS READY"
                             }
                             if (rounds < 5 || leader == null) {
-                                estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
+                                estimateText.text = "COLLECTING DATA · NEED 5+ ROUNDS"
                                 estimateText.setTextColor(0xFF94A3B8.toInt())
                             } else {
                                 val label = when (leader.first) {
@@ -365,7 +365,7 @@ class FloatingOverlayService : Service() {
                                     Outcome.TIGER -> "TIGER"
                                     Outcome.TIE -> "TIE"
                                 }
-                                estimateText.text = "$label · ${leader.second.toInt()}%"
+                                estimateText.text = "AUTO SUGGEST: $label · ${leader.second.toInt()}%"
                                 estimateText.setTextColor(0xFF38BDF8.toInt())
                             }
                             estimateDisclaimer.text = state.analysisDisclaimer
