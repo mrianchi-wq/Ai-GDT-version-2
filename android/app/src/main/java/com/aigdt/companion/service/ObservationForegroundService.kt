@@ -24,6 +24,7 @@ import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
+import com.aigdt.companion.analysis.PredictionPerformanceTracker
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.recognition.ResultRecognitionEngine
 import kotlinx.coroutines.Job
@@ -250,6 +251,9 @@ class ObservationForegroundService : LifecycleService() {
                 lastDetectionTimestampMs = System.currentTimeMillis(),
                 totalRoundsObserved = newRounds,
                 stats = updatedStats,
+                predictionPerformance = PredictionPerformanceTracker.evaluatePriorPrediction(
+                    currentState.stats, currentState.predictionPerformance, outcome
+                ),
                 learningMode = updatedLearning
             )
         }
