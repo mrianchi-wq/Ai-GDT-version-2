@@ -1,1 +1,0 @@
-This branch is a build-only snapshot of the existing Smart AI overlay implementation from feature/live-smart-ai-overlay. It does not claim the full multi-brain, card-vision, calibration, or device-validation roadmap is complete.
