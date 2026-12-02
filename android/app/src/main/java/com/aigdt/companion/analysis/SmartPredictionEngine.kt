@@ -23,7 +23,7 @@ object SmartPredictionEngine {
     fun estimate(stats: CompanionSessionStats): SmartEstimate {
         val total = stats.dragonCount + stats.tigerCount + stats.tieCount
         if (total <= 0) {
-            return SmartEstimate(0, 0, 0, null, 0, false, "No recorded rounds recorded yet.")
+            return SmartEstimate(0, 0, 0, null, 0, false, "No recorded rounds yet.")
         }
 
         // Laplace smoothing prevents zero-probability display for unseen outcomes.
@@ -49,9 +49,9 @@ object SmartPredictionEngine {
 
         val enough = total >= MINIMUM_SAMPLE
         val explanation = if (enough) {
-            "Smoothed historical frequencies from $total recorded rounds; not a guaranteed next-round edge."
+            "Smoothed historical frequencies from $total recorded rounds; not a calibrated chance of the next result."
         } else {
-            "Only $total recorded rounds. Need at least $MINIMUM_SAMPLE for a displayed directional estimate."
+            "Only $total recorded rounds. Need at least $MINIMUM_SAMPLE before showing a leading historical share."
         }
         return SmartEstimate(rounded[0], rounded[1], rounded[2],
             if (enough) strongest else null, total, enough, explanation)
