@@ -28,8 +28,7 @@ object DragonTigerScreenClassifier {
         val portraitCapture = width != null && height != null && height > width
         if (!portraitCapture) return false
         if (Regex("\\bYONO\\b").containsMatchIn(text)) return true
-        return
-            Regex("\\bDRAGON\\b").containsMatchIn(text) &&
+        return Regex("\\bDRAGON\\b").containsMatchIn(text) &&
             Regex("\\bTIGER\\b").containsMatchIn(text) &&
             tableMarkers.drop(2).any { it.containsMatchIn(text) }
     }
