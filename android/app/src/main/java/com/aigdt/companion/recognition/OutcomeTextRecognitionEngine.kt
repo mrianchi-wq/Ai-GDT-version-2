@@ -10,9 +10,9 @@ import java.util.Locale
  * card names such as HEARTS cannot accidentally be interpreted as TIE.
  */
 object OutcomeTextRecognitionEngine {
-    private val dragonPattern = Regex("""\\bDRAGON\\b""")
-    private val tigerPattern = Regex("""\\bTIGER\\b""")
-    private val tiePattern = Regex("""\\b(TIE|DRAW)\\b""")
+    private val dragonPattern = Regex("""\bDRAGON\b""")
+    private val tigerPattern = Regex("""\bTIGER\b""")
+    private val tiePattern = Regex("""\b(TIE|DRAW)\b""")
 
     fun parse(text: String): ObservationResult {
         val normalized = text.uppercase(Locale.ROOT)
