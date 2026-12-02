@@ -1,5 +1,8 @@
 package com.aigdt.companion.recognition
 
+import com.aigdt.companion.model.CardSuit
+import com.aigdt.companion.model.RecognizedCard
+
 /**
  * Parses card labels already extracted by on-device OCR.
  *
@@ -7,14 +10,6 @@ package com.aigdt.companion.recognition
  * A visible card-region crop and device validation are still required before
  * parsed cards can safely be attached to a Dragon/Tiger side.
  */
-enum class CardSuit { SPADES, HEARTS, DIAMONDS, CLUBS }
-
-data class RecognizedCard(
-    val rankLabel: String,
-    val rankValue: Int,
-    val suit: CardSuit
-)
-
 object CardTextRecognitionEngine {
     private val compactPattern = Regex(
         """(?i)(10|[2-9]|[AJQK])\s*(♠|♥|♦|♣|SPADES?|HEARTS?|DIAMONDS?|CLUBS?)"""
