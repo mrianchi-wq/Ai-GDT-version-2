@@ -181,6 +181,7 @@ class ObservationForegroundService : LifecycleService() {
                         // Analyze frame with ML Kit OCR
                         val observationResult = recognitionEngine.analyzeFrame(bitmap)
                         bitmap.recycle()
+                        updateState { it.copy(lastRecognizedCards = observationResult.recognizedCards) }
 
                         if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
                             handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
