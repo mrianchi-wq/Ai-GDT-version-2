@@ -224,59 +224,28 @@
                 android:id="@+id/tv_smart_ai_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="WAITING FOR VERIFIED HISTORY"
+                android:text="WAITING FOR RECORDED HISTORY"
                 android:textColor="#CBD5E1"
                 android:textSize="8sp"
                 android:layout_marginTop="2dp" />
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/tv_smart_ai_candidate"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="5dp">
-
-                <TextView
-                    android:id="@+id/tv_smart_ai_dragon"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="🐉 DRAGON\n--%"
-                    android:textColor="#93C5FD"
-                    android:textStyle="bold"
-                    android:textSize="10sp"
-                    android:padding="3dp" />
-
-                <TextView
-                    android:id="@+id/tv_smart_ai_tiger"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="🐅 TIGER\n--%"
-                    android:textColor="#FCD34D"
-                    android:textStyle="bold"
-                    android:textSize="10sp"
-                    android:padding="3dp" />
-
-                <TextView
-                    android:id="@+id/tv_smart_ai_tie"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="⚖ TIE\n--%"
-                    android:textColor="#6EE7B7"
-                    android:textStyle="bold"
-                    android:textSize="10sp"
-                    android:padding="3dp" />
-            </LinearLayout>
+                android:gravity="center"
+                android:text="WAIT — NOT ENOUGH DATA"
+                android:textColor="#94A3B8"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:padding="6dp"
+                android:layout_marginTop="5dp" />
 
             <TextView
                 android:id="@+id/tv_smart_ai_reason"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Percentages will appear after enough verified rounds."
+                android:text="A historical share may appear after enough recorded rounds. It is not a prediction guarantee."
                 android:textColor="#94A3B8"
                 android:textSize="8sp"
                 android:layout_marginTop="3dp" />
