@@ -17,10 +17,10 @@ data class RecognizedCard(
 
 object CardTextRecognitionEngine {
     private val compactPattern = Regex(
-        """(?i)(10|[2-9]|[AJQK])\\s*(♠|♥|♦|♣|SPADES?|HEARTS?|DIAMONDS?|CLUBS?)"""
+        """(?i)(10|[2-9]|[AJQK])\s*(♠|♥|♦|♣|SPADES?|HEARTS?|DIAMONDS?|CLUBS?)"""
     )
     private val wordPattern = Regex(
-        """(?i)\\b(ACE|KING|QUEEN|JACK|10|[2-9])\\s+OF\\s+(SPADES?|HEARTS?|DIAMONDS?|CLUBS?)\\b"""
+        """(?i)\b(ACE|KING|QUEEN|JACK|10|[2-9])\\s+OF\\s+(SPADES?|HEARTS?|DIAMONDS?|CLUBS?)\b"""
     )
 
     fun parse(text: String): List<RecognizedCard> {
