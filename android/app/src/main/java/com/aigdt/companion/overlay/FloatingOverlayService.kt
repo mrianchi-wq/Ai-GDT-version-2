@@ -247,7 +247,7 @@ class FloatingOverlayService : Service() {
                     val pauseResumeBtn = view.findViewById<Button>(R.id.btn_overlay_pause_resume)
                     val miniSummary = view.findViewById<TextView>(R.id.tv_overlay_mini_summary)
 
-                    // Live Smart AI probability panel (verified-history estimate only)
+                    // Live Smart AI panel: historical share only, never a calibrated future probability.
                     val smartStatus = view.findViewById<TextView>(R.id.tv_smart_ai_status)
                     val smartCandidate = view.findViewById<TextView>(R.id.tv_smart_ai_candidate)
                     val smartReason = view.findViewById<TextView>(R.id.tv_smart_ai_reason)
@@ -259,6 +259,7 @@ class FloatingOverlayService : Service() {
                         null -> null
                     }
                     val canSuggest = state.observationStatus == ObservationStatus.OBSERVING &&
+                        !state.learningMode.isEnabled &&
                         smart.isEvidenceSufficient && smart.strongest != null
                     smartCandidate.text = if (canSuggest) {
                         "${smart.strongest!!.name} · ${candidatePercent}% HISTORICAL SHARE"
@@ -273,10 +274,10 @@ class FloatingOverlayService : Service() {
                         ObservationStatus.PAUSED -> "OBSERVATION PAUSED"
                         ObservationStatus.STOPPED -> "OBSERVATION OFF"
                     }
-                    smartReason.text = if (canSuggest) {
-                        "Leading historical share only; not a calibrated chance of the next result."
-                    } else {
-                        smart.explanation
+                    smartReason.text = when {
+                        state.learningMode.isEnabled -> "Learning mode is active. Suggestions are hidden while the system learns."
+                        canSuggest -> "Leading historical share only; not a calibrated chance of the next result."
+                        else -> smart.explanation
                     }
                     // Keep the legacy three-way estimate panel hidden; Smart AI has one final output.
                     view.findViewById<LinearLayout>(R.id.ll_overlay_estimate_container).visibility = View.GONE
