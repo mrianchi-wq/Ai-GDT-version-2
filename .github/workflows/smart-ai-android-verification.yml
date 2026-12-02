@@ -44,11 +44,11 @@ jobs:
 
       - name: Run Smart AI unit tests
         working-directory: android
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: bash ./gradlew --no-daemon testDebugUnitTest
 
       - name: Assemble Android debug APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: bash ./gradlew --no-daemon assembleDebug
 
       - name: Verify APK exists and is non-empty
         shell: bash
