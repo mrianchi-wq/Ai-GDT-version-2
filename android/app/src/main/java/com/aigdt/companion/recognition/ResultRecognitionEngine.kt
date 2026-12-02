@@ -2,7 +2,6 @@ package com.aigdt.companion.recognition
 
 import android.graphics.Bitmap
 import com.aigdt.companion.model.ObservationResult
-import com.aigdt.companion.recognition.CardTextRecognitionEngine
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.google.mlkit.vision.common.InputImage
@@ -86,13 +85,15 @@ class ResultRecognitionEngine {
                 outcome = Outcome.TIGER,
                 rawText = "TIGER",
                 confidence = 0.94f,
-                status = RecognitionStatus.CONFIRMED
+                status = RecognitionStatus.CONFIRMED,
+                recognizedCards = recognizedCards
             )
             hasTie -> ObservationResult(
                 outcome = Outcome.TIE,
                 rawText = "TIE",
                 confidence = 0.91f,
-                status = RecognitionStatus.CONFIRMED
+                status = RecognitionStatus.CONFIRMED,
+                recognizedCards = recognizedCards
             )
             else -> ObservationResult(
                 outcome = null,
