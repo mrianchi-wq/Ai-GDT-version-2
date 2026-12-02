@@ -41,10 +41,15 @@ class ResultRecognitionEngine {
                     .sortedBy { it.first }
                     .map { it.second }
 
-                val historyResult = OutcomeHistoryStripParser.parseTokens(historyTokens)
+                val ocrHistoryResult = OutcomeHistoryStripParser.parseTokens(historyTokens)
+                val colorHistoryTokens = YonoHistoryColorParser.parse(bitmap)
+                val colorHistoryResult = OutcomeHistoryStripParser.parseTokens(colorHistoryTokens)
+                val isYono = DragonTigerScreenClassifier.isYonoPortraitScreen(visionText.text)
+                // Prefer the visual tile sequence when it is complete; OCR remains
+                // a fallback if the coloured chips are obscured or low contrast.
+                val historyResult = if (isYono) colorHistoryResult ?: ocrHistoryResult else ocrHistoryResult
                 val strictGameMatch = DragonTigerScreenClassifier.isSupportedGameScreen(visionText.text)
-                val yonoHistoryMatch =
-                    DragonTigerScreenClassifier.isYonoPortraitScreen(visionText.text) && historyResult != null
+                val yonoHistoryMatch = isYono && historyResult != null
 
                 // Accept a Yono frame when its brand and structured history strip
                 // are both recognized, even if OCR misses "Dragon" or "Tiger" in
