@@ -266,7 +266,26 @@ class ObservationForegroundService : LifecycleService() {
             )
         ) return
 
-        val newRounds = currentState.totalRoundsObserved + 1
+        // On first attachment, seed the session from every visible history tile.
+        // On later frames, add only the suffix not already present (including a
+        // one-position sliding-window overlap when the strip is full).
+        val visibleHistory = parseHistoryOutcomes(historySignature).ifEmpty { listOf(outcome) }
+        val previousHistory = parseHistoryOutcomes(currentState.lastAutoHistorySignature)
+        val newlyObserved = when {
+            previousHistory.isEmpty() -> visibleHistory
+            visibleHistory.size > previousHistory.size &&
+                visibleHistory.take(previousHistory.size) == previousHistory ->
+                visibleHistory.drop(previousHistory.size)
+            else -> {
+                val overlap = (minOf(previousHistory.size, visibleHistory.size) downTo 1)
+                    .firstOrNull { size ->
+                        previousHistory.takeLast(size) == visibleHistory.take(size)
+                    } ?: 0
+                visibleHistory.drop(overlap)
+            }
+        }.ifEmpty { listOf(outcome) }
+
+        val newRounds = currentState.totalRoundsObserved + newlyObserved.size
 
         // Card OCR is limited to the known Yono portrait card-face regions.
         // Save only when both cards parse and their rank-derived result matches
@@ -335,14 +354,29 @@ class ObservationForegroundService : LifecycleService() {
         val cardHistoryTiePct =
             ((cardHistorySummary.outcomeCounts[Outcome.TIE] ?: 0).toFloat() / cardHistoryTotal) * 100f
         val curStats = currentState.stats
-        val newD = curStats.dragonCount + (if (outcome == Outcome.DRAGON) 1 else 0)
-        val newT = curStats.tigerCount + (if (outcome == Outcome.TIGER) 1 else 0)
-        val newE = curStats.tieCount + (if (outcome == Outcome.TIE) 1 else 0)
+        val newD = curStats.dragonCount + newlyObserved.count { it == Outcome.DRAGON }
+        val newT = curStats.tigerCount + newlyObserved.count { it == Outcome.TIGER }
+        val newE = curStats.tieCount + newlyObserved.count { it == Outcome.TIE }
         val dPct = if (newRounds > 0) (newD.toFloat() / newRounds) * 100f else 0f
         val tPct = if (newRounds > 0) (newT.toFloat() / newRounds) * 100f else 0f
         val ePct = if (newRounds > 0) (newE.toFloat() / newRounds) * 100f else 0f
 
-        val streakCount = if (curStats.currentStreakOutcome == outcome) curStats.currentStreakCount + 1 else 1
+        val streakState = newlyObserved.fold(
+            Pair(
+                Pair(curStats.currentStreakOutcome, curStats.currentStreakCount),
+                Pair(curStats.longestDragonStreak, curStats.longestTigerStreak)
+            )
+        ) { acc, next ->
+            val count = if (acc.first.first == next) acc.first.second + 1 else 1
+            Pair(
+                Pair(next, count),
+                Pair(
+                    maxOf(acc.second.first, if (next == Outcome.DRAGON) count else 0),
+                    maxOf(acc.second.second, if (next == Outcome.TIGER) count else 0)
+                )
+            )
+        }
+        val streakCount = streakState.first.second
         val updatedStats = curStats.copy(
             totalRounds = newRounds,
             dragonCount = newD,
@@ -351,16 +385,16 @@ class ObservationForegroundService : LifecycleService() {
             dragonPct = dPct,
             tigerPct = tPct,
             tiePct = ePct,
-            currentStreakOutcome = outcome,
+            currentStreakOutcome = streakState.first.first,
             currentStreakCount = streakCount,
-            longestDragonStreak = if (outcome == Outcome.DRAGON) maxOf(curStats.longestDragonStreak, streakCount) else curStats.longestDragonStreak,
-            longestTigerStreak = if (outcome == Outcome.TIGER) maxOf(curStats.longestTigerStreak, streakCount) else curStats.longestTigerStreak
+            longestDragonStreak = streakState.second.first,
+            longestTigerStreak = streakState.second.second
         )
 
         // If in learning mode, increment learning counter
         val updatedLearning = if (currentState.learningMode.isEnabled) {
             currentState.learningMode.copy(
-                roundsCollectedDuringLearning = currentState.learningMode.roundsCollectedDuringLearning + 1
+                roundsCollectedDuringLearning = currentState.learningMode.roundsCollectedDuringLearning + newlyObserved.size
             )
         } else {
             currentState.learningMode
@@ -395,9 +429,18 @@ class ObservationForegroundService : LifecycleService() {
         // three-way model allocation. Wait for the response without a prediction deadline.
         lifecycleScope.launch {
             val analysisStartedAt = System.currentTimeMillis()
+            newlyObserved.dropLast(1).forEach { historicalOutcome ->
+                apiClient.recordRound(
+                    sessionId = currentState.activeSessionId,
+                    outcome = historicalOutcome,
+                    source = RecordSource.OBSERVED,
+                    recognitionStatus = RecognitionStatus.CONFIRMED,
+                    confidence = confidence
+                )
+            }
             val snapshot = apiClient.recordRoundWithAnalysis(
                 sessionId = currentState.activeSessionId,
-                outcome = outcome,
+                outcome = newlyObserved.last(),
                 source = RecordSource.OBSERVED,
                 recognitionStatus = RecognitionStatus.CONFIRMED,
                 confidence = confidence
@@ -424,6 +467,18 @@ class ObservationForegroundService : LifecycleService() {
                         analysisDisclaimer = "No fresh analysis result returned. No new candidate is displayed."
                     )
                 }
+            }
+        }
+    }
+
+    private fun parseHistoryOutcomes(signature: String?): List<Outcome> {
+        if (signature.isNullOrBlank() || !signature.startsWith("HISTORY:")) return emptyList()
+        return signature.removePrefix("HISTORY:").split(Regex("\\s+")).mapNotNull { token ->
+            when (token.uppercase()) {
+                "D", "DRAGON" -> Outcome.DRAGON
+                "T", "TIGER" -> Outcome.TIGER
+                "E", "TIE", "DRAW" -> Outcome.TIE
+                else -> null
             }
         }
     }

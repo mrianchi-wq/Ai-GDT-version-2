@@ -27,8 +27,26 @@ class HistoryStripRoundGateTest {
     }
 
     @Test
-    fun wholeWordFallbackOnlyRecordsChangedOutcome() {
-        assertFalse(HistoryStripRoundGate.shouldRecord(null, null, Outcome.TIGER, Outcome.TIGER))
-        assertTrue(HistoryStripRoundGate.shouldRecord(null, null, Outcome.TIGER, Outcome.TIE))
+    fun missingHistorySignatureNeverCreatesAutomaticRound() {
+        assertFalse(
+            HistoryStripRoundGate.shouldRecord(
+                null, null, Outcome.TIGER, Outcome.DRAGON
+            )
+        )
+        assertFalse(
+            HistoryStripRoundGate.shouldRecord(
+                "HISTORY:D T E", null, Outcome.TIGER, Outcome.TIE
+            )
+        )
+    }
+
+    @Test
+    fun firstVisibleHistorySignatureSeedsTheSession() {
+        assertTrue(
+            HistoryStripRoundGate.shouldRecord(
+                null, "HISTORY:D T E D",
+                null, Outcome.DRAGON
+            )
+        )
     }
 }
