@@ -2,6 +2,7 @@ package com.aigdt.companion.recognition
 
 import android.graphics.Bitmap
 import com.aigdt.companion.model.ObservationResult
+import com.aigdt.companion.recognition.CardTextRecognitionEngine
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.google.mlkit.vision.common.InputImage
@@ -54,6 +55,7 @@ class ResultRecognitionEngine {
      * Prevents false positives and avoids guessing when results are ambiguous.
      */
     fun parseOutcomeFromText(text: String): ObservationResult {
+        val recognizedCards = CardTextRecognitionEngine.parse(text)
         val hasDragon = text.contains("DRAGON") || text.contains("LONG") || text.contains("竜") || text.contains("龙")
         val hasTiger = text.contains("TIGER") || text.contains("HU") || text.contains("虎")
         val hasTie = text.contains("TIE") || text.contains("HE") || text.contains("DRAW") || text.contains("和")
@@ -67,7 +69,8 @@ class ResultRecognitionEngine {
                 outcome = null,
                 rawText = text.take(64),
                 confidence = 0.30f,
-                status = RecognitionStatus.INSUFFICIENT_DATA
+                status = RecognitionStatus.INSUFFICIENT_DATA,
+                recognizedCards = recognizedCards
             )
         }
 
@@ -76,7 +79,8 @@ class ResultRecognitionEngine {
                 outcome = Outcome.DRAGON,
                 rawText = "DRAGON",
                 confidence = 0.94f,
-                status = RecognitionStatus.CONFIRMED
+                status = RecognitionStatus.CONFIRMED,
+                recognizedCards = recognizedCards
             )
             hasTiger -> ObservationResult(
                 outcome = Outcome.TIGER,
