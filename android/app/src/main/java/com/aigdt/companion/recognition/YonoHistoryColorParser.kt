@@ -71,7 +71,7 @@ object YonoHistoryColorParser {
 
     /** Pure RGB thresholds are separately testable without Android bitmap APIs. */
     internal fun classifyRgb(r: Int, g: Int, b: Int): String? = when {
-        b >= 105 && b > r * 1.22 && b > g * 1.08 -> "D"
+        b >= 105 && g > r * 1.10 && b > r * 1.22 && b > g * 1.08 -> "D"
         r >= 125 && g >= 55 && r > g * 1.28 && g > b * 1.25 -> "T"
         g >= 95 && g > r * 1.18 && g > b * 1.08 -> "TIE"
         else -> null
