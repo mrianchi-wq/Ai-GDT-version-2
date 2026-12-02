@@ -12,10 +12,9 @@ import kotlin.coroutines.resume
 /**
  * On-device OCR for user-approved visible screen capture.
  *
- * The history row is made of separate colored tiles, so ML Kit may return one
- * OCR element per tile rather than one long line. Collect the individual D/T/E
- * elements in the narrow history band, sort them by x-position, then parse the
- * ordered sequence. Full-word OCR remains a fallback for other supported layouts.
+ * Parse the geometrically isolated Yono history strip before applying the
+ * generic screen-text gate. On this game layout the logo/game title can be
+ * missed by OCR even while the colored history tiles are readable.
  */
 class ResultRecognitionEngine {
 
@@ -26,17 +25,6 @@ class ResultRecognitionEngine {
 
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
-                if (!DragonTigerScreenClassifier.isSupportedGameScreen(visionText.text)) {
-                    val unrecognized = ObservationResult(
-                        outcome = null,
-                        rawText = "GAME_NOT_RECOGNIZED",
-                        confidence = 0f,
-                        status = RecognitionStatus.INSUFFICIENT_DATA
-                    )
-                    if (continuation.isActive) continuation.resume(unrecognized)
-                    return@addOnSuccessListener
-                }
-
                 val historyTokens = visionText.textBlocks
                     .flatMap { it.lines }
                     .flatMap { line -> line.elements }
@@ -45,9 +33,8 @@ class ResultRecognitionEngine {
                         val centerX = bounds.centerX().toFloat() / bitmap.width.coerceAtLeast(1)
                         val centerY = bounds.centerY().toFloat() / bitmap.height.coerceAtLeast(1)
 
-                        // Yono-style portrait screen: history tiles sit immediately
-                        // above the companion overlay. Keep this band narrow so
-                        // overlay labels and betting controls are not read as history.
+                        // Yono portrait history tiles are immediately below the cards.
+                        // Keep this normalized band away from the overlay and betting UI.
                         val inHistoryBand = centerY in 0.33f..0.43f && centerX in 0.12f..0.90f
                         if (inHistoryBand) centerX to element.text.trim() else null
                     }
@@ -55,6 +42,24 @@ class ResultRecognitionEngine {
                     .map { it.second }
 
                 val historyResult = OutcomeHistoryStripParser.parseTokens(historyTokens)
+                val strictGameMatch = DragonTigerScreenClassifier.isSupportedGameScreen(visionText.text)
+                val yonoHistoryMatch =
+                    DragonTigerScreenClassifier.isYonoPortraitScreen(visionText.text) && historyResult != null
+
+                // Accept a Yono frame when its brand and structured history strip
+                // are both recognized, even if OCR misses "Dragon" or "Tiger" in
+                // the small title. Do not accept arbitrary D/T text on other apps.
+                if (!strictGameMatch && !yonoHistoryMatch) {
+                    val unrecognized = ObservationResult(
+                        outcome = null,
+                        rawText = "GAME_NOT_RECOGNIZED: ${visionText.text.take(120)}",
+                        confidence = 0f,
+                        status = RecognitionStatus.INSUFFICIENT_DATA
+                    )
+                    if (continuation.isActive) continuation.resume(unrecognized)
+                    return@addOnSuccessListener
+                }
+
                 val result = historyResult ?: OutcomeTextParser.parse(visionText.text)
                 val profileAwareResult = if (DragonTigerScreenClassifier.isYonoPortraitScreen(visionText.text)) {
                     result.copy(cardProfileId = YonoDragonTigerPortraitProfile.PROFILE_ID)
