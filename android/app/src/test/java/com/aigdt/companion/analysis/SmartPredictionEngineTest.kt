@@ -1,12 +1,29 @@
 package com.aigdt.companion.analysis
 
 import com.aigdt.companion.model.CompanionSessionStats
+import com.aigdt.companion.model.Outcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class SmartPredictionEngineTest {
+    @Test fun uniqueHighestHistoricalShareIsSelected() {
+        val result = SmartPredictionEngine.estimate(
+            CompanionSessionStats(dragonCount = 18, tigerCount = 8, tieCount = 4)
+        )
+        assertEquals(Outcome.DRAGON, result.strongest)
+        assertEquals(true, result.isEvidenceSufficient)
+    }
+
+    @Test fun tiedHighestCountsDoNotProduceDirectionalSuggestion() {
+        val result = SmartPredictionEngine.estimate(
+            CompanionSessionStats(dragonCount = 10, tigerCount = 10, tieCount = 10)
+        )
+        assertEquals(null, result.strongest)
+        assertEquals(true, result.isEvidenceSufficient)
+    }
+
     @Test fun noHistoryDoesNotInventPrediction() {
         val result = SmartPredictionEngine.estimate(CompanionSessionStats())
         assertFalse(result.isEvidenceSufficient)
