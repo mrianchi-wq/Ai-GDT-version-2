@@ -6,7 +6,7 @@ on:
       - smart-ai/complete-verification
   pull_request:
     branches:
-      - smart-ai/complete-verification
+      - feature/smart-vision-intelligence
   workflow_dispatch:
 
 permissions:
