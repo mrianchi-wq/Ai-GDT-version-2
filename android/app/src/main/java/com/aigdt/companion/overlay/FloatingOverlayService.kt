@@ -17,6 +17,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.aigdt.companion.R
+import com.aigdt.companion.analysis.PredictionPerformanceTracker
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
@@ -174,7 +175,10 @@ class FloatingOverlayService : Service() {
                     lastDetectionConfidence = 1.0f,
                     lastDetectionTimestampMs = System.currentTimeMillis(),
                     totalRoundsObserved = newRounds,
-                    stats = updatedStats
+                    stats = updatedStats,
+                    predictionPerformance = PredictionPerformanceTracker.evaluatePriorPrediction(
+                        it.stats, it.predictionPerformance, outcome
+                    )
                 )
             }
 
@@ -258,16 +262,24 @@ class FloatingOverlayService : Service() {
                     smartTiger.text = "🐅 TIGER\n${smart.tigerPercent}%"
                     smartTie.text = "⚖ TIE\n${smart.tiePercent}%"
                     smartStatus.text = if (state.observationStatus == ObservationStatus.OBSERVING) "LIVE OBSERVATION • ${smart.sampleSize} VERIFIED ROUNDS" else "OBSERVATION NOT LIVE • ${smart.sampleSize} VERIFIED ROUNDS"
-                    smartReason.text = smart.explanation
                     val highlight = when (smart.strongest) {
                         Outcome.DRAGON -> smartDragon
                         Outcome.TIGER -> smartTiger
                         Outcome.TIE -> smartTie
                         null -> null
                     }
-                    listOf(smartDragon, smartTiger, smartTie).forEach {
-                        it.setBackgroundColor(if (it == highlight) 0x3338BDF8 else 0x00000000)
+                    listOf(smartDragon, smartTiger, smartTie).forEach { candidate ->
+                        candidate.visibility = if (candidate == highlight) View.VISIBLE else View.GONE
+                        candidate.setBackgroundColor(if (candidate == highlight) 0x3338BDF8 else 0x00000000)
                     }
+                    val performance = state.predictionPerformance
+                    val accuracy = performance.accuracyPercent
+                    val scoreText = if (accuracy == null) {
+                        "No scored predictions yet."
+                    } else {
+                        "Pre-result score: ${performance.correctPredictions}/${performance.totalPredictions} correct (${accuracy}%)."
+                    }
+                    smartReason.text = smart.explanation + " " + scoreText
 
                     // Estimate fields
                     val estimateHeader = view.findViewById<TextView>(R.id.tv_overlay_estimate_header)
