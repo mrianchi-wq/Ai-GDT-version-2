@@ -10,7 +10,7 @@ import java.util.Locale
  * game screen. Call only for a geometrically filtered, wide OCR line from the
  * upper game-history area, never arbitrary screen text.
  *
- * Single-letter D/T/E tokens are accepted only when at least four result tokens
+ * Single-letter D/T/E tokens are accepted when at least one result token
  * make up at least 80% of the line's words. The final token is treated as the
  * newest item in the left-to-right history strip. Verify ordering on a live game
  * before enabling unattended automatic recording.
@@ -34,7 +34,7 @@ object OutcomeHistoryStripParser {
     fun parseTokens(rawTokens: List<String>): ObservationResult? {
         val tokens = rawTokens.map { it.trim().uppercase(Locale.ROOT) }
             .filter { tokenPattern.matches(it) }
-        if (tokens.size < 4) return null
+        if (tokens.isEmpty()) return null
 
         val latest = when (tokens.last()) {
             "D", "DRAGON" -> Outcome.DRAGON
