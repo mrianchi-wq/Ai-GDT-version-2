@@ -254,9 +254,9 @@ class FloatingOverlayService : Service() {
                     val smartTie = view.findViewById<TextView>(R.id.tv_smart_ai_tie)
                     val smartReason = view.findViewById<TextView>(R.id.tv_smart_ai_reason)
                     val smart = SmartPredictionEngine.estimate(state.stats)
-                    smartDragon.text = "🐉 DRAGON\\n${smart.dragonPercent}%"
-                    smartTiger.text = "🐅 TIGER\\n${smart.tigerPercent}%"
-                    smartTie.text = "⚖ TIE\\n${smart.tiePercent}%"
+                    smartDragon.text = "🐉 DRAGON\n${smart.dragonPercent}%"
+                    smartTiger.text = "🐅 TIGER\n${smart.tigerPercent}%"
+                    smartTie.text = "⚖ TIE\n${smart.tiePercent}%"
                     smartStatus.text = if (state.observationStatus == ObservationStatus.OBSERVING) "LIVE OBSERVATION • ${smart.sampleSize} VERIFIED ROUNDS" else "OBSERVATION NOT LIVE • ${smart.sampleSize} VERIFIED ROUNDS"
                     smartReason.text = smart.explanation
                     val highlight = when (smart.strongest) {
