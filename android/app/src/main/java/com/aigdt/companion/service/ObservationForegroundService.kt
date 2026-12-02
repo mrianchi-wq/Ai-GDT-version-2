@@ -75,6 +75,7 @@ class ObservationForegroundService : LifecycleService() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var observationLoopJob: Job? = null
+    private val historyStabilityGate = HistoryStripRoundGate.StabilityGate(requiredStableFrames = 2)
 
     private val recognitionEngine = ResultRecognitionEngine()
     private val cardRecognitionEngine = CardRecognitionEngine()
@@ -258,7 +259,9 @@ class ObservationForegroundService : LifecycleService() {
         // A changed visible history signature identifies a new round even when
         // two consecutive outcomes match. If the history strip is unavailable,
         // retain the conservative distinct-outcome fallback.
-        if (!HistoryStripRoundGate.shouldRecord(
+        if (historySignature != null) {
+            if (!historyStabilityGate.observe(historySignature)) return
+        } else if (!HistoryStripRoundGate.shouldRecord(
                 previousSignature = currentState.lastAutoHistorySignature,
                 nextSignature = historySignature,
                 previousOutcome = currentState.lastAutoRecordedOutcome,
