@@ -92,6 +92,7 @@ class ObservationForegroundService : LifecycleService() {
 
         when (intent?.action) {
             ACTION_START -> {
+                historyStabilityGate.reset()
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
                 val dataIntent = intent.getParcelableExtra<Intent>(EXTRA_DATA_INTENT)
                 val sessionId = intent.getStringExtra(EXTRA_SESSION_ID) ?: "GDT-SES-1001"
