@@ -245,7 +245,7 @@
                 android:id="@+id/tv_smart_ai_reason"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Percentages will appear after enough verified rounds."
+                android:text="A historical share may appear after enough recorded rounds. It is not a prediction guarantee."
                 android:textColor="#94A3B8"
                 android:textSize="8sp"
                 android:layout_marginTop="3dp" />
