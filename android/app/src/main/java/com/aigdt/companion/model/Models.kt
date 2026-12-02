@@ -85,7 +85,44 @@ data class LearningModeState(
 /**
  * Full state tracked by Companion foreground service and overlay
  */
+data class PredictionPerformance(
+    val totalPredictions: Int = 0,
+    val correctPredictions: Int = 0,
+    val incorrectPredictions: Int = 0,
+    val lastPrediction: Outcome? = null,
+    val lastActualOutcome: Outcome? = null
+) {
+    val accuracyPercent: Int?
+        get() = if (totalPredictions == 0) null else
+            (correctPredictions * 100f / totalPredictions).toInt()
+}
+
+/**
+ * Evaluates the candidate that was visible before the newly verified result.
+ * This is retrospective scorekeeping, not proof of a predictive advantage.
+ */
+object PredictionPerformanceTracker {
+    fun evaluatePriorPrediction(
+        priorStats: CompanionSessionStats,
+        priorPerformance: PredictionPerformance,
+        verifiedOutcome: Outcome
+    ): PredictionPerformance {
+        val locked = com.aigdt.companion.analysis.SmartPredictionEngine.estimate(priorStats).strongest
+            ?: return priorPerformance.copy(lastPrediction = null, lastActualOutcome = verifiedOutcome)
+
+        val correct = locked == verifiedOutcome
+        return priorPerformance.copy(
+            totalPredictions = priorPerformance.totalPredictions + 1,
+            correctPredictions = priorPerformance.correctPredictions + if (correct) 1 else 0,
+            incorrectPredictions = priorPerformance.incorrectPredictions + if (correct) 0 else 1,
+            lastPrediction = locked,
+            lastActualOutcome = verifiedOutcome
+        )
+    }
+}
+
 data class CompanionObservationState(
+    val predictionPerformance: PredictionPerformance = PredictionPerformance(),
     val observationStatus: ObservationStatus = ObservationStatus.STOPPED,
     val isMediaProjectionGranted: Boolean = false,
     val isOverlayPermissionGranted: Boolean = false,
