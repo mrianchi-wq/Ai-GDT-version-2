@@ -1,5 +1,13 @@
 package com.aigdt.companion.model
 
+enum class CardSuit { SPADES, HEARTS, DIAMONDS, CLUBS }
+
+data class RecognizedCard(
+    val rankLabel: String,
+    val rankValue: Int,
+    val suit: CardSuit
+)
+
 enum class Outcome {
     DRAGON,
     TIGER,
@@ -28,6 +36,7 @@ data class ObservationResult(
     val rawText: String,
     val confidence: Float,
     val status: RecognitionStatus,
+    val recognizedCards: List<RecognizedCard> = emptyList(),
     val timestampMs: Long = System.currentTimeMillis()
 )
 
@@ -110,6 +119,8 @@ data class CompanionObservationState(
     val lastDetectionConfidence: Float = 0f,
     val lastDetectionStatus: RecognitionStatus = RecognitionStatus.INSUFFICIENT_DATA,
     val lastDetectionTimestampMs: Long = 0L,
+    // Candidate OCR output only; not side-assigned or admitted to verified learning history.
+    val lastRecognizedCards: List<RecognizedCard> = emptyList(),
     val totalRoundsObserved: Int = 0,
     val activeSessionId: String = "GDT-SES-1001",
     val backendUrl: String = "http://10.0.2.2:3000",
