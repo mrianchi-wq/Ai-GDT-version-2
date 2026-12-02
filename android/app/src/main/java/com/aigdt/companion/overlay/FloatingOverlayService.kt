@@ -247,6 +247,28 @@ class FloatingOverlayService : Service() {
                     val pauseResumeBtn = view.findViewById<Button>(R.id.btn_overlay_pause_resume)
                     val miniSummary = view.findViewById<TextView>(R.id.tv_overlay_mini_summary)
 
+                    // Live Smart AI probability panel (verified-history estimate only)
+                    val smartStatus = view.findViewById<TextView>(R.id.tv_smart_ai_status)
+                    val smartDragon = view.findViewById<TextView>(R.id.tv_smart_ai_dragon)
+                    val smartTiger = view.findViewById<TextView>(R.id.tv_smart_ai_tiger)
+                    val smartTie = view.findViewById<TextView>(R.id.tv_smart_ai_tie)
+                    val smartReason = view.findViewById<TextView>(R.id.tv_smart_ai_reason)
+                    val smart = SmartPredictionEngine.estimate(state.stats)
+                    smartDragon.text = "🐉 DRAGON\\n${smart.dragonPercent}%"
+                    smartTiger.text = "🐅 TIGER\\n${smart.tigerPercent}%"
+                    smartTie.text = "⚖ TIE\\n${smart.tiePercent}%"
+                    smartStatus.text = if (state.observationStatus == ObservationStatus.OBSERVING) "LIVE OBSERVATION • ${smart.sampleSize} VERIFIED ROUNDS" else "OBSERVATION NOT LIVE • ${smart.sampleSize} VERIFIED ROUNDS"
+                    smartReason.text = smart.explanation
+                    val highlight = when (smart.strongest) {
+                        Outcome.DRAGON -> smartDragon
+                        Outcome.TIGER -> smartTiger
+                        Outcome.TIE -> smartTie
+                        null -> null
+                    }
+                    listOf(smartDragon, smartTiger, smartTie).forEach {
+                        it.setBackgroundColor(if (it == highlight) 0x3338BDF8 else 0x00000000)
+                    }
+
                     // Estimate fields
                     val estimateHeader = view.findViewById<TextView>(R.id.tv_overlay_estimate_header)
                     val estimateText = view.findViewById<TextView>(R.id.tv_overlay_estimate_text)
