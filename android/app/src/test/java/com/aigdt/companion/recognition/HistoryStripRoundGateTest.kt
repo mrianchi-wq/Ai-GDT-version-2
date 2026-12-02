@@ -34,7 +34,9 @@ class HistoryStripRoundGateTest {
         assertFalse(gate.observe("HISTORY:D T D"))
         assertFalse(gate.observe("HISTORY:D T"))
         assertFalse(gate.observe("HISTORY:D T D"))
+        assertFalse(gate.observe("HISTORY:D T D E"))
         assertTrue(gate.observe("HISTORY:D T D E"))
+        assertFalse(gate.observe("HISTORY:D T D E"))
     }
 
     @Test
