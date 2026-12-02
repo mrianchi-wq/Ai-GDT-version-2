@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.aigdt.companion.R
 import com.aigdt.companion.analysis.PredictionPerformanceTracker
+import com.aigdt.companion.analysis.SmartPredictionEngine
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
