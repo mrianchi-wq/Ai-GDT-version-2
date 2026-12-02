@@ -201,6 +201,87 @@
                 android:layout_marginTop="1dp" />
         </LinearLayout>
 
+
+        <!-- Live Smart AI: transparent, evidence-labelled historical estimates -->
+        <LinearLayout
+            android:id="@+id/ll_live_smart_ai"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#101D31"
+            android:padding="6dp"
+            android:layout_marginTop="5dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="AI GDT • LIVE SMART BRAIN"
+                android:textColor="#38BDF8"
+                android:textStyle="bold"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/tv_smart_ai_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="WAITING FOR VERIFIED HISTORY"
+                android:textColor="#CBD5E1"
+                android:textSize="8sp"
+                android:layout_marginTop="2dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="5dp">
+
+                <TextView
+                    android:id="@+id/tv_smart_ai_dragon"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="🐉 DRAGON\n--%"
+                    android:textColor="#93C5FD"
+                    android:textStyle="bold"
+                    android:textSize="10sp"
+                    android:padding="3dp" />
+
+                <TextView
+                    android:id="@+id/tv_smart_ai_tiger"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="🐅 TIGER\n--%"
+                    android:textColor="#FCD34D"
+                    android:textStyle="bold"
+                    android:textSize="10sp"
+                    android:padding="3dp" />
+
+                <TextView
+                    android:id="@+id/tv_smart_ai_tie"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="⚖ TIE\n--%"
+                    android:textColor="#6EE7B7"
+                    android:textStyle="bold"
+                    android:textSize="10sp"
+                    android:padding="3dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_smart_ai_reason"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Percentages will appear after enough verified rounds."
+                android:textColor="#94A3B8"
+                android:textSize="8sp"
+                android:layout_marginTop="3dp" />
+        </LinearLayout>
+
         <!-- Quick Manual Entry Row (Prevents Duplicates) -->
         <LinearLayout
             android:layout_width="match_parent"
