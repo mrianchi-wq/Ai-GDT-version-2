@@ -48,7 +48,9 @@ class ResultRecognitionEngine {
                         // Yono-style portrait screen: history tiles sit immediately
                         // above the companion overlay. Keep this band narrow so
                         // overlay labels and betting controls are not read as history.
-                        val inHistoryBand = centerY in 0.33f..0.43f && centerX in 0.12f..0.90f
+                        val historyBounds = YonoDragonTigerPortraitProfile.outcomeHistoryStrip
+                        val inHistoryBand = centerX in historyBounds.left..historyBounds.right &&
+                            centerY in historyBounds.top..historyBounds.bottom
                         if (inHistoryBand) centerX to element.text.trim() else null
                     }
                     .sortedBy { it.first }
@@ -56,7 +58,7 @@ class ResultRecognitionEngine {
 
                 val historyResult = OutcomeHistoryStripParser.parseTokens(historyTokens)
                 val result = historyResult ?: OutcomeTextParser.parse(visionText.text)
-                val profileAwareResult = if (DragonTigerScreenClassifier.isYonoPortraitScreen(visionText.text)) {
+                val profileAwareResult = if (DragonTigerScreenClassifier.isYonoPortraitScreen(visionText.text, bitmap.width, bitmap.height)) {
                     result.copy(cardProfileId = YonoDragonTigerPortraitProfile.PROFILE_ID)
                 } else {
                     result

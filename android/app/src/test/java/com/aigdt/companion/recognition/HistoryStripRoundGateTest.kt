@@ -27,6 +27,28 @@ class HistoryStripRoundGateTest {
     }
 
     @Test
+    fun stabilityGateRequiresTwoMatchingFramesAndEmitsOnlyOnce() {
+        val gate = HistoryStripRoundGate.StabilityGate(requiredStableFrames = 2)
+        assertFalse(gate.observe("HISTORY:D T D"))
+        assertTrue(gate.observe("HISTORY:D T D"))
+        assertFalse(gate.observe("HISTORY:D T D"))
+        assertFalse(gate.observe("HISTORY:D T"))
+        assertFalse(gate.observe("HISTORY:D T D"))
+        assertFalse(gate.observe("HISTORY:D T D E"))
+        assertTrue(gate.observe("HISTORY:D T D E"))
+        assertFalse(gate.observe("HISTORY:D T D E"))
+    }
+
+    @Test
+    fun stabilityGateResetsCandidateAfterMissingFrame() {
+        val gate = HistoryStripRoundGate.StabilityGate(requiredStableFrames = 2)
+        assertFalse(gate.observe("HISTORY:D"))
+        assertFalse(gate.observe(null))
+        assertFalse(gate.observe("HISTORY:D"))
+        assertTrue(gate.observe("HISTORY:D"))
+    }
+
+    @Test
     fun wholeWordFallbackOnlyRecordsChangedOutcome() {
         assertFalse(HistoryStripRoundGate.shouldRecord(null, null, Outcome.TIGER, Outcome.TIGER))
         assertTrue(HistoryStripRoundGate.shouldRecord(null, null, Outcome.TIGER, Outcome.TIE))

@@ -16,8 +16,15 @@ class OutcomeHistoryStripParserTest {
     }
 
     @Test
-    fun rejectsShortOrUnrecognizedHistoryRows() {
-        assertNull(OutcomeHistoryStripParser.parseTokens(listOf("D", "T", "E")))
-        assertNull(OutcomeHistoryStripParser.parseTokens(listOf("D", "T", "E", "UNKNOWN")))
+    fun acceptsShortHistoryAtShoeStart() {
+        assertEquals(Outcome.DRAGON, OutcomeHistoryStripParser.parseTokens(listOf("D"))?.outcome)
+        assertEquals(Outcome.TIGER, OutcomeHistoryStripParser.parseTokens(listOf("D", "T"))?.outcome)
+        assertEquals(Outcome.TIE, OutcomeHistoryStripParser.parseTokens(listOf("D", "T", "E"))?.outcome)
+    }
+
+    @Test
+    fun rejectsRowsWithoutRecognizedTokens() {
+        assertNull(OutcomeHistoryStripParser.parseTokens(emptyList()))
+        assertNull(OutcomeHistoryStripParser.parseTokens(listOf("UNKNOWN", "BET")))
     }
 }
