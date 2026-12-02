@@ -362,12 +362,21 @@ class ObservationForegroundService : LifecycleService() {
         val ePct = if (newRounds > 0) (newE.toFloat() / newRounds) * 100f else 0f
 
         val streakState = newlyObserved.fold(
-            Triple(curStats.currentStreakOutcome, curStats.currentStreakCount, maxOf(curStats.longestDragonStreak, curStats.longestTigerStreak))
+            Pair(
+                Pair(curStats.currentStreakOutcome, curStats.currentStreakCount),
+                Pair(curStats.longestDragonStreak, curStats.longestTigerStreak)
+            )
         ) { acc, next ->
-            val count = if (acc.first == next) acc.second + 1 else 1
-            Triple(next, count, maxOf(acc.third, if (next == Outcome.DRAGON || next == Outcome.TIGER) count else 0))
+            val count = if (acc.first.first == next) acc.first.second + 1 else 1
+            Pair(
+                Pair(next, count),
+                Pair(
+                    maxOf(acc.second.first, if (next == Outcome.DRAGON) count else 0),
+                    maxOf(acc.second.second, if (next == Outcome.TIGER) count else 0)
+                )
+            )
         }
-        val streakCount = streakState.second
+        val streakCount = streakState.first.second
         val updatedStats = curStats.copy(
             totalRounds = newRounds,
             dragonCount = newD,
@@ -376,10 +385,10 @@ class ObservationForegroundService : LifecycleService() {
             dragonPct = dPct,
             tigerPct = tPct,
             tiePct = ePct,
-            currentStreakOutcome = streakState.first,
+            currentStreakOutcome = streakState.first.first,
             currentStreakCount = streakCount,
-            longestDragonStreak = maxOf(curStats.longestDragonStreak, if (streakState.first == Outcome.DRAGON) streakCount else 0),
-            longestTigerStreak = maxOf(curStats.longestTigerStreak, if (streakState.first == Outcome.TIGER) streakCount else 0)
+            longestDragonStreak = streakState.second.first,
+            longestTigerStreak = streakState.second.second
         )
 
         // If in learning mode, increment learning counter
