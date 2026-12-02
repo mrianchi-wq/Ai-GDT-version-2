@@ -31,6 +31,7 @@ A successful Android compilation, unit-test run, or APK upload is a build/founda
 
 - The existing historical-frequency estimator and pre-result scoring code are present in the Smart AI branch.
 - A card rank/suit text parser is integrated into full-frame ML Kit OCR as a candidate preview.
+- A pure standard card rank/suit learning engine is implemented and unit-tested for explicitly verified Dragon/Tiger card pairs, including Ace-low ranking; it is not yet connected to live verified card history.
 - Candidate card text is deliberately not yet treated as verified per-round or Dragon/Tiger-side training data.
 - Card image-region detection, side assignment, persistent card history, robust round-transition handling, and physical-device validation remain incomplete.
 
