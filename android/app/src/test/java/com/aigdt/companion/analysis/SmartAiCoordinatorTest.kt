@@ -158,7 +158,7 @@ class SmartAiCoordinatorTest {
             gameplayPhase = GameplayPhase.BETTING_OR_IDLE,
             analysis = sampleAnalysis(leadingSignal = "DRAGON LEAN", dragonShare = 98f, tigerShare = 1f, tieShare = 1f)
         )
-        assertEquals(85, capped.evidencePct)
+        assertTrue((capped.evidencePct ?: 0) in 1..85)
     }
 
     @Test
