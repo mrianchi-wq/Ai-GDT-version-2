@@ -3,6 +3,7 @@ package com.aigdt.companion.analysis
 import com.aigdt.companion.model.NextRoundAnalysisSnapshot
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
+import kotlin.math.roundToInt
 
 /**
  * One authority for deciding whether the backend's ten-module next-round signal
@@ -63,7 +64,7 @@ object SmartAiCoordinator {
         val factorText = current.mainFactors.take(2).joinToString("; ")
         val reason = buildString {
             append("Backend ten-module signal: ${current.leadingSignal}. ")
-            append("Model strength: ${current.confidenceLabel} (${current.confidenceScore.toInt()}/100).")
+            append("Model strength: ${current.confidenceLabel} (${current.confidenceScore.roundToInt()}/100).")
             append(conflictText)
             if (factorText.isNotBlank()) append(" Evidence: $factorText.")
             append(" Statistical assistance only; not a guaranteed outcome.")
@@ -72,7 +73,7 @@ object SmartAiCoordinator {
         return SmartOverlayDecision(
             isWaiting = false,
             outcome = outcome,
-            modelScore = current.confidenceScore.toInt(),
+            modelScore = current.confidenceScore.roundToInt(),
             confidenceLabel = current.confidenceLabel,
             roundsAnalyzed = current.roundsAnalyzed,
             isConflicted = current.isConflicted,
