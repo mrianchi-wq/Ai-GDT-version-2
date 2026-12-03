@@ -658,12 +658,15 @@ class FloatingOverlayService : Service() {
                     // three-way percentage split.
                     val hasSelection = predictedOutcome != null && decision.evidencePct != null
                     val selectedPct = if (hasSelection) "${decision.evidencePct}%" else ""
+                    val dragonGroup = dragonImage.parent as? View
+                    val tieGroup = tieImage.parent as? View
+                    val tigerGroup = tigerImage.parent as? View
+                    dragonGroup?.visibility = if (hasSelection && predictedOutcome == Outcome.DRAGON) View.VISIBLE else View.GONE
+                    tieGroup?.visibility = if (hasSelection && predictedOutcome == Outcome.TIE) View.VISIBLE else View.GONE
+                    tigerGroup?.visibility = if (hasSelection && predictedOutcome == Outcome.TIGER) View.VISIBLE else View.GONE
                     dragonPctText.visibility = if (hasSelection && predictedOutcome == Outcome.DRAGON) View.VISIBLE else View.GONE
                     tiePctText.visibility = if (hasSelection && predictedOutcome == Outcome.TIE) View.VISIBLE else View.GONE
                     tigerPctText.visibility = if (hasSelection && predictedOutcome == Outcome.TIGER) View.VISIBLE else View.GONE
-                    dragonImage.visibility = if (hasSelection && predictedOutcome == Outcome.DRAGON) View.VISIBLE else View.GONE
-                    tieImage.visibility = if (hasSelection && predictedOutcome == Outcome.TIE) View.VISIBLE else View.GONE
-                    tigerImage.visibility = if (hasSelection && predictedOutcome == Outcome.TIGER) View.VISIBLE else View.GONE
                     when (predictedOutcome) {
                         Outcome.DRAGON -> dragonPctText.text = selectedPct
                         Outcome.TIGER -> tigerPctText.text = selectedPct
