@@ -26,14 +26,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses || true
+        run: yes | /usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager --licenses || true
 
       - name: Install Android SDK 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: /usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
@@ -42,7 +39,7 @@ jobs:
         run: ./android/gradlew -p android --no-daemon testDebugUnitTest
 
       - name: Assemble debug APK
-        run: ./gradlew -p android --no-daemon assembleDebug
+        run: ./android/gradlew -p android --no-daemon assembleDebug
 
       - name: Verify APK exists
         run: test -s android/app/build/outputs/apk/debug/app-debug.apk
