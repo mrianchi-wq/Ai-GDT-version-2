@@ -45,7 +45,7 @@ object SmartAiCoordinator {
             isWaiting = false,
             outcome = outcome,
             displayedPercent = percent,
-            reason = "Highest smoothed historical frequency from ${estimate.sampleSize} verified rounds; not a prediction guarantee."
+            reason = "Highest smoothed historical frequency from ${estimate.sampleSize} recorded rounds; not a prediction guarantee."
         )
     }
 
