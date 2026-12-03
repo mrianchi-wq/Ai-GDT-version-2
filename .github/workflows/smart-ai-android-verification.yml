@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: smart-ai-android-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -59,6 +59,7 @@ jobs:
           ls -lh android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload verified debug APK
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: ai-gdt-smart-ai-debug-apk
