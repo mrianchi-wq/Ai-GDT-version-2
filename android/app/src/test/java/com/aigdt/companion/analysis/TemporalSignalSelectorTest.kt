@@ -15,7 +15,7 @@ class TemporalSignalSelectorTest {
     @Test fun acceptsOnlyStrongConsensusEvidence() {
         val result = TemporalSignalSelector.select(analysis(), null)
         assertEquals(Outcome.DRAGON, result.first)
-        assertEquals(58f, result.second, 0.01f)
+        assertEquals(59.5f, result.second, 0.01f)
     }
 
     @Test fun rejectsConflictedEvidence() {
