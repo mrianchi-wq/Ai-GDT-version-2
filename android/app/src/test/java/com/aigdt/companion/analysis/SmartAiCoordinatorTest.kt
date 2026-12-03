@@ -37,7 +37,7 @@ class SmartAiCoordinatorTest {
     )
 
     @Test
-    fun abstainsWithWaitingMessageWhenEvidenceInsufficientOrBalanced() {
+    fun selectsDirectionalSignalEarlyButAbstainsWhenSignalsAreBalanced() {
         val noData = SmartAiCoordinator.decideOrPreserveLock(
             currentLock = SmartOverlayDecision(),
             nextRoundNumber = 1,
@@ -56,8 +56,9 @@ class SmartAiCoordinatorTest {
             gameplayPhase = GameplayPhase.BETTING_OR_IDLE,
             analysis = sampleAnalysis(roundsAnalyzed = 4)
         )
-        assertTrue(tooFewRounds.isWaiting)
-        assertEquals("WAITING FOR SUFFICIENT DATA", SmartAiCoordinator.formatDisplayLabel(tooFewRounds))
+        assertTrue(tooFewRounds.isLocked)
+        assertEquals(Outcome.DRAGON, tooFewRounds.outcome)
+        assertEquals("🐉 DRAGON · 58%", SmartAiCoordinator.formatDisplayLabel(tooFewRounds))
 
         val balanced = SmartAiCoordinator.decideOrPreserveLock(
             currentLock = SmartOverlayDecision(),
