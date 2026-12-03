@@ -194,7 +194,8 @@ class MainActivity : ComponentActivity() {
                                         )
                                         if (nextAnalysis != null) {
                                             ObservationForegroundService.updateState { current ->
-                                                if (current.activeSessionId == before.activeSessionId) {
+                                                if (current.activeSessionId == before.activeSessionId &&
+                                                    nextAnalysis.roundsAnalyzed >= current.totalRoundsObserved) {
                                                     current.copy(nextRoundAnalysis = nextAnalysis)
                                                 } else current
                                             }
