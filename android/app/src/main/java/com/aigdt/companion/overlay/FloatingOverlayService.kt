@@ -286,7 +286,12 @@ class FloatingOverlayService : Service() {
                     }
                     smartReason.text = decision.reason + " " + scoreText
 
-                    // Estimate fields
+                    // The legacy three-way estimate panel duplicates competing
+                    // Dragon/Tiger/Tie values. The central coordinator owns the
+                    // only visible Smart AI candidate, so keep this old panel hidden.
+                    view.findViewById<LinearLayout>(R.id.ll_overlay_estimate_container).visibility = View.GONE
+
+                    // Keep the legacy values maintained internally for compatibility.
                     val estimateHeader = view.findViewById<TextView>(R.id.tv_overlay_estimate_header)
                     val estimateText = view.findViewById<TextView>(R.id.tv_overlay_estimate_text)
                     val estimateDisclaimer = view.findViewById<TextView>(R.id.tv_overlay_estimate_disclaimer)
