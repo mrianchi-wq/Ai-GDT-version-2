@@ -304,7 +304,8 @@ class FloatingOverlayService : Service() {
                     } else {
                         "Pre-result score: ${performance.correctPredictions}/${performance.totalPredictions} correct (${accuracy}%)."
                     }
-                    smartReason.text = "Rounds analyzed: ${decision.roundsAnalyzed}. " + decision.reason + " " + scoreText
+                    val roundsAnalyzed = state.nextRoundAnalysis?.roundsAnalyzed ?: state.totalRoundsObserved
+                    smartReason.text = "Rounds analyzed: $roundsAnalyzed. " + decision.reason + " " + scoreText
 
                     // The legacy three-way estimate panel duplicates competing
                     // Dragon/Tiger/Tie values. The central coordinator owns the
