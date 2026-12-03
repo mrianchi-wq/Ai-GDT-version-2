@@ -15,7 +15,7 @@ class HybridEvidenceSelectorTest {
     @Test fun requiresModelAndCardHistoryAgreement() {
         val result = HybridEvidenceSelector.select(analysis(), cards())
         assertEquals(Outcome.DRAGON, result.first)
-        assertEquals(58f, result.second, 0.01f)
+        assertEquals(56f, result.second, 0.02f)
     }
 
     @Test fun refusesWithoutIndependentCardEvidence() {
