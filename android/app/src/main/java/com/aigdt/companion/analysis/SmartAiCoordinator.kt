@@ -88,7 +88,7 @@ object SmartAiCoordinator {
         }
 
         // B track uses its own independently implemented decision selector.
-        val (candidateOutcome, rawShare) = CardStateSelector.select(analysis, cardSummary)
+        val (candidateOutcome, rawShare) = CardReasoningEngine.decide(analysis, cardSummary)
 
         if (candidateOutcome == null) {
             return SmartOverlayDecision(
