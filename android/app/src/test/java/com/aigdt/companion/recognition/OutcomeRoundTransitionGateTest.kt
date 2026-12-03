@@ -28,6 +28,15 @@ class OutcomeRoundTransitionGateTest {
         assertEquals(Outcome.DRAGON, gate.onFrame(Outcome.DRAGON))
     }
 
+    @Test fun restoredLastOutcomeIsNotCountedAgainFromPersistentBanner() {
+        val gate = OutcomeRoundTransitionGate()
+        gate.seedLastAcceptedOutcome(Outcome.TIGER)
+        repeat(5) { assertNull(gate.onFrame(Outcome.TIGER)) }
+        repeat(3) { assertNull(gate.onFrame(null)) }
+        assertNull(gate.onFrame(Outcome.TIGER))
+        assertEquals(Outcome.TIGER, gate.onFrame(Outcome.TIGER))
+    }
+
     @Test fun differentStableOutcomeCanStartNextRound() {
         val gate = OutcomeRoundTransitionGate()
         gate.onFrame(Outcome.DRAGON)
