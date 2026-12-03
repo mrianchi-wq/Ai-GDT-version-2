@@ -13,15 +13,16 @@ class SessionHistoryMapperTest {
         val rounds = listOf(
             StoredRound(Outcome.DRAGON, RecordSource.OBSERVED, RecognitionStatus.CONFIRMED, 0.94f),
             StoredRound(Outcome.TIGER, RecordSource.MANUAL, RecognitionStatus.MANUAL_ENTRY, 1f),
+            StoredRound(Outcome.TIE, RecordSource.MANUAL, RecognitionStatus.MANUAL_ENTRY, 1f),
             StoredRound(Outcome.DRAGON, RecordSource.OBSERVED, RecognitionStatus.CONFIRMED, 0.92f),
             StoredRound(Outcome.DRAGON, RecordSource.OBSERVED, RecognitionStatus.CONFIRMED, 0.95f)
         )
         val summary = SessionHistoryMapper.summarize(rounds)
-        assertEquals(4, summary.totalRounds)
-        assertEquals(2, summary.stats.dragonCount)
+        assertEquals(5, summary.totalRounds)
+        assertEquals(3, summary.stats.dragonCount)
         assertEquals(1, summary.stats.tigerCount)
         assertEquals(1, summary.stats.tieCount)
-        assertEquals(50f, summary.stats.dragonPct, 0.01f)
+        assertEquals(60f, summary.stats.dragonPct, 0.01f)
         assertEquals(Outcome.DRAGON, summary.stats.currentStreakOutcome)
         assertEquals(2, summary.stats.currentStreakCount)
         assertEquals(Outcome.DRAGON, summary.lastOutcome)
