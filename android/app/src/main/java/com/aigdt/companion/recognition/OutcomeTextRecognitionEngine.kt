@@ -15,16 +15,16 @@ import java.util.Locale
  */
 object OutcomeTextRecognitionEngine {
     private val dragonWinnerPatterns = listOf(
-        Regex("""\\bDRAGON\\s+(?:WINS?|WON|WINNER|VICTORY)\\b"""),
-        Regex("""\\bWINNER\\s*[:\\-]?\\s*DRAGON\\b"""),
-        Regex("""\\bDRAGON\\s*[:\\-]\\s*WIN\\b""")
+        Regex("""\bDRAGON\s+(?:WINS?|WON|WINNER|VICTORY)\b"""),
+        Regex("""\bWINNER\s*[:\-]?\s*DRAGON\b"""),
+        Regex("""\bDRAGON\s*[:\-]\s*WIN\b""")
     )
     private val tigerWinnerPatterns = listOf(
-        Regex("""\\bTIGER\\s+(?:WINS?|WON|WINNER|VICTORY)\\b"""),
-        Regex("""\\bWINNER\\s*[:\\-]?\\s*TIGER\\b"""),
-        Regex("""\\bTIGER\\s*[:\\-]\\s*WIN\\b""")
+        Regex("""\bTIGER\s+(?:WINS?|WON|WINNER|VICTORY)\b"""),
+        Regex("""\bWINNER\s*[:\-]?\s*TIGER\b"""),
+        Regex("""\bTIGER\s*[:\-]\s*WIN\b""")
     )
-    private val tieResultPattern = Regex("""\\b(?:TIE|DRAW)\\s*(?:RESULT|WINS?|ROUND)?\\b""")
+    private val tieResultPattern = Regex("""\b(?:TIE|DRAW)\s*(?:RESULT|WINS?|ROUND)?\b""")
 
     fun parse(text: String): ObservationResult {
         val normalized = text.uppercase(Locale.ROOT)
