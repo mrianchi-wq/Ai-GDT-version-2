@@ -50,6 +50,14 @@ data class RoundRecordPayload(
     val confidenceScore: Float?
 )
 
+/** A validated round restored from the selected backend session. */
+data class StoredRound(
+    val outcome: Outcome,
+    val source: RecordSource,
+    val recognitionStatus: RecognitionStatus,
+    val confidence: Float? = null
+)
+
 /**
  * Historical statistics snapshot for Floating Overlay and Main UI
  */
