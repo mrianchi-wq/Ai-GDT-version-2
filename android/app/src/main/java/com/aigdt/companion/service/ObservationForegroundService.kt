@@ -147,10 +147,12 @@ class ObservationForegroundService : LifecycleService() {
         lifecycleScope.launch {
             val storedRounds = apiClient.fetchSessionRounds(sessionId) ?: return@launch
             val summary = SessionHistoryMapper.summarize(storedRounds)
+            var restored = false
             updateState { current ->
                 if (current.activeSessionId != sessionId || current.totalRoundsObserved != 0) {
                     current
                 } else {
+                    restored = true
                     current.copy(
                         totalRoundsObserved = summary.totalRounds,
                         stats = summary.stats,
@@ -160,6 +162,10 @@ class ObservationForegroundService : LifecycleService() {
                         lastDetectionTimestampMs = if (summary.lastOutcome == null) 0L else System.currentTimeMillis()
                     )
                 }
+            }
+            if (restored) {
+                // Ignore the already-recorded result banner on the first captured frame.
+                roundTransitionGate.seedLastAcceptedOutcome(summary.lastOutcome)
             }
         }
     }
