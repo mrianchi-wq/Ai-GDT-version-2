@@ -18,7 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.aigdt.companion.R
 import com.aigdt.companion.analysis.PredictionPerformanceTracker
-import com.aigdt.companion.analysis.SmartPredictionEngine
+import com.aigdt.companion.analysis.SmartAiCoordinator
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
@@ -47,13 +47,48 @@ import kotlinx.coroutines.launch
  */
 class FloatingOverlayService : Service() {
 
+    companion object {
+        const val ACTION_ENABLE_TOUCH_THROUGH = "com.aigdt.companion.overlay.ENABLE_TOUCH_THROUGH"
+        const val ACTION_RESTORE_OVERLAY_CONTROLS = "com.aigdt.companion.overlay.RESTORE_OVERLAY_CONTROLS"
+    }
+
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
+    private var windowParams: WindowManager.LayoutParams? = null
+    private var touchThroughEnabled = false
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var stateCollectJob: Job? = null
     private val apiClient = AiGdtDataEngineClient()
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_ENABLE_TOUCH_THROUGH -> setTouchThrough(true)
+            ACTION_RESTORE_OVERLAY_CONTROLS -> setTouchThrough(false)
+        }
+        return START_STICKY
+    }
+
+    private fun setTouchThrough(enabled: Boolean) {
+        val params = windowParams ?: return
+        val view = overlayView ?: return
+        if (touchThroughEnabled == enabled) return
+        touchThroughEnabled = enabled
+        params.flags = if (enabled) {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        }
+        try {
+            windowManager?.updateViewLayout(view, params)
+        } catch (_: IllegalArgumentException) {
+            touchThroughEnabled = false
+            return
+        }
+        overlayView?.findViewById<Button>(R.id.btn_overlay_touch_mode)?.text =
+            if (enabled) "GAME TOUCH: ON" else "GAME TOUCH: OFF"
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -87,6 +122,9 @@ class FloatingOverlayService : Service() {
             x = 24
             y = 120
         }
+
+        windowParams = params
+        overlayView?.alpha = 0.65f // Stay below Android 12+ obscuring-opacity limits so touch-through can reach the game.
 
         // Enable Drag / Repositioning via top header and icon handle
         var initialX = 0
@@ -137,9 +175,19 @@ class FloatingOverlayService : Service() {
             ObservationForegroundService.updateState { it.copy(isOverlayMinimized = false) }
         }
 
+        overlayView?.findViewById<Button>(R.id.btn_overlay_touch_mode)?.setOnClickListener {
+            setTouchThrough(true)
+        }
+
         // Manual Result Recording from Overlay (with duplicate suppression)
         fun recordManualOutcome(outcome: Outcome) {
             val state = ObservationForegroundService.observationState.value
+            apiClient.updateBaseUrl(state.backendUrl)
+            val priorDecision = SmartAiCoordinator.decide(
+                state.observationStatus,
+                state.learningMode.isEnabled,
+                state.nextRoundAnalysis
+            )
             // Prevent accidental double clicks within 1500ms
             if (System.currentTimeMillis() - state.lastDetectionTimestampMs < 1500L && state.lastDetectedOutcome == outcome) {
                 return
@@ -178,19 +226,28 @@ class FloatingOverlayService : Service() {
                     totalRoundsObserved = newRounds,
                     stats = updatedStats,
                     predictionPerformance = PredictionPerformanceTracker.evaluatePriorPrediction(
-                        it.stats, it.predictionPerformance, outcome
-                    )
+                        priorDecision, it.predictionPerformance, outcome
+                    ),
+                    nextRoundAnalysis = null
                 )
             }
 
             scope.launch {
-                apiClient.recordRound(
+                val nextAnalysis = apiClient.recordRoundAndFetchNextAnalysis(
                     sessionId = state.activeSessionId,
                     outcome = outcome,
                     source = RecordSource.MANUAL,
                     recognitionStatus = RecognitionStatus.MANUAL_ENTRY,
                     confidence = 1.0f
                 )
+                if (nextAnalysis != null) {
+                    ObservationForegroundService.updateState { current ->
+                        if (current.activeSessionId == state.activeSessionId &&
+                            nextAnalysis.roundsAnalyzed >= current.totalRoundsObserved) {
+                            current.copy(nextRoundAnalysis = nextAnalysis)
+                        } else current
+                    }
+                }
             }
         }
 
@@ -258,20 +315,29 @@ class FloatingOverlayService : Service() {
                     val smartTiger = view.findViewById<TextView>(R.id.tv_smart_ai_tiger)
                     val smartTie = view.findViewById<TextView>(R.id.tv_smart_ai_tie)
                     val smartReason = view.findViewById<TextView>(R.id.tv_smart_ai_reason)
-                    val smart = SmartPredictionEngine.estimate(state.stats)
-                    smartDragon.text = "🐉 DRAGON\n${smart.dragonPercent}%"
-                    smartTiger.text = "🐅 TIGER\n${smart.tigerPercent}%"
-                    smartTie.text = "⚖ TIE\n${smart.tiePercent}%"
-                    smartStatus.text = if (state.observationStatus == ObservationStatus.OBSERVING) "LIVE OBSERVATION • ${smart.sampleSize} VERIFIED ROUNDS" else "OBSERVATION NOT LIVE • ${smart.sampleSize} VERIFIED ROUNDS"
-                    val highlight = when (smart.strongest) {
+                    val decision = SmartAiCoordinator.decide(
+                        observationStatus = state.observationStatus,
+                        learningModeActive = state.learningMode.isEnabled,
+                        analysis = state.nextRoundAnalysis
+                    )
+                    smartStatus.text = when {
+                        decision.isWaiting -> "SMART AI • ANALYZING"
+                        decision.isConflicted -> "NEXT ROUND • LOW AGREEMENT"
+                        else -> "NEXT ROUND SUGGESTION"
+                    }
+                    val signalDetail = "MODEL SCORE ${decision.modelScore ?: 0}/100"
+                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "🐉 DRAGON\n$signalDetail" else ""
+                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "🐅 TIGER\n$signalDetail" else ""
+                    smartTie.text = if (decision.outcome == Outcome.TIE) "⚖ TIE\n$signalDetail" else ""
+                    val highlight = when (decision.outcome) {
                         Outcome.DRAGON -> smartDragon
                         Outcome.TIGER -> smartTiger
                         Outcome.TIE -> smartTie
                         null -> null
                     }
                     listOf(smartDragon, smartTiger, smartTie).forEach { candidate ->
-                        candidate.visibility = if (candidate == highlight) View.VISIBLE else View.GONE
-                        candidate.setBackgroundColor(if (candidate == highlight) 0x3338BDF8 else 0x00000000)
+                        candidate.visibility = if (!decision.isWaiting && candidate == highlight) View.VISIBLE else View.GONE
+                        candidate.setBackgroundColor(if (!decision.isWaiting && candidate == highlight) 0x3338BDF8 else 0x00000000)
                     }
                     val performance = state.predictionPerformance
                     val accuracy = performance.accuracyPercent
@@ -280,9 +346,21 @@ class FloatingOverlayService : Service() {
                     } else {
                         "Pre-result score: ${performance.correctPredictions}/${performance.totalPredictions} correct (${accuracy}%)."
                     }
-                    smartReason.text = smart.explanation + " " + scoreText
+                    val roundsAnalyzed = state.nextRoundAnalysis?.roundsAnalyzed ?: state.totalRoundsObserved
+                    // Keep implementation diagnostics and internal failure details out of
+                    // the normal overlay. They remain in app state/logging for debugging.
+                    smartReason.text = if (decision.isWaiting) {
+                        "Studying the game and updating its history."
+                    } else {
+                        "Based on $roundsAnalyzed recorded rounds. Past results cannot guarantee the next result."
+                    } + " " + scoreText
 
-                    // Estimate fields
+                    // The legacy three-way estimate panel duplicates competing
+                    // Dragon/Tiger/Tie values. The central coordinator owns the
+                    // only visible Smart AI candidate, so keep this old panel hidden.
+                    view.findViewById<LinearLayout>(R.id.ll_overlay_estimate_container).visibility = View.GONE
+
+                    // Keep the legacy values maintained internally for compatibility.
                     val estimateHeader = view.findViewById<TextView>(R.id.tv_overlay_estimate_header)
                     val estimateText = view.findViewById<TextView>(R.id.tv_overlay_estimate_text)
                     val estimateDisclaimer = view.findViewById<TextView>(R.id.tv_overlay_estimate_disclaimer)
@@ -316,7 +394,7 @@ class FloatingOverlayService : Service() {
                     // 4. Last Detected Outcome
                     resultText.text = when (state.lastDetectionStatus) {
                         RecognitionStatus.CONFIRMED -> state.lastDetectedOutcome?.name ?: "—"
-                        RecognitionStatus.INSUFFICIENT_DATA -> "INSUFFICIENT DATA"
+                        RecognitionStatus.INSUFFICIENT_DATA -> "SCANNING GAME"
                         RecognitionStatus.MANUAL_ENTRY -> "MANUAL: ${state.lastDetectedOutcome?.name ?: "—"}"
                     }
 
@@ -343,7 +421,8 @@ class FloatingOverlayService : Service() {
                     }
 
                     // 6. Minimized summary
-                    miniSummary.text = "AI GDT · R#$rounds · D:${stats.dragonCount} T:${stats.tigerCount}"
+                    val miniSignal = if (decision.isWaiting) "WAIT" else "NEXT ${decision.outcome?.name ?: "WAIT"}"
+                    miniSummary.text = "AI GDT · R#$rounds · $miniSignal"
                 }
             }
         }
@@ -355,6 +434,7 @@ class FloatingOverlayService : Service() {
             windowManager?.removeView(overlayView)
             overlayView = null
         }
+        windowParams = null
         ObservationForegroundService.updateState { it.copy(isOverlayShowing = false) }
         super.onDestroy()
     }

@@ -36,3 +36,13 @@ A successful Android compilation, unit-test run, or APK upload is a build/founda
 - Card image-region detection, side assignment, persistent card history, robust round-transition handling, and physical-device validation remain incomplete.
 
 **Do not label Smart AI LIVE as PASS until all 12 completion-gate items have evidence.**
+
+## Overlay-core repair branch
+
+The repair branch adds a single `SmartAiCoordinator` decision point for overlay signal/WAIT behavior. It suppresses directional signals unless observation is actively running, Standard Learning is off, at least 30 verified rounds exist, and one historical leader is unambiguous. The displayed percentage is explicitly labeled as historical frequency, not a calibrated win probability.
+
+Pre-result scoring now applies the same 30-round evidence gate as the overlay. A new `OutcomeRoundTransitionGate` requires stable OCR across two samples and requires three clear samples before counting a repeated identical outcome again. This removes the prior four-second-only duplicate heuristic, which could both discard legitimate same-result rounds and recount a persistent result banner.
+
+Focused unit tests were added for WAIT conditions, unique-leader display, stable OCR, persistent banners, and consecutive identical outcomes. The branch CI workflow is configured to run on pushes to this repair branch and assemble a debug APK.
+
+These repairs do **not** complete the Smart AI LIVE core. Full card-image localization/cropping, Dragon/Tiger card-side assignment, durable verified card-round storage, actual game-layout calibration, and real-device testing remain open. The transition gate is a conservative interim guard, not proof of reliable round recognition.

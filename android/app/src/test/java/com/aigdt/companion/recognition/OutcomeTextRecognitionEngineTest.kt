@@ -15,21 +15,32 @@ class OutcomeTextRecognitionEngineTest {
         assertEquals(CardSuit.HEARTS, result.recognizedCards.single().suit)
     }
 
-    @Test fun dragonLabelCanCoexistWithCardText() {
-        val result = OutcomeTextRecognitionEngine.parse("DRAGON ACE OF HEARTS")
-        assertEquals(Outcome.DRAGON, result.outcome)
-        assertEquals(CardSuit.HEARTS, result.recognizedCards.single().suit)
+    @Test fun staticDragonAndTigerTableLabelsAreNotTreatedAsResults() {
+        val both = OutcomeTextRecognitionEngine.parse("DRAGON ACE OF HEARTS TIGER K SPADES")
+        assertEquals(null, both.outcome)
+        assertEquals(RecognitionStatus.INSUFFICIENT_DATA, both.status)
+
+        val single = OutcomeTextRecognitionEngine.parse("DRAGON ACE OF HEARTS")
+        assertEquals(null, single.outcome)
+        assertEquals(CardSuit.HEARTS, single.recognizedCards.single().suit)
     }
 
-    @Test fun tigerAndTieRequireWholeWords() {
-        assertEquals(Outcome.TIGER, OutcomeTextRecognitionEngine.parse("TIGER K♠").outcome)
+    @Test fun explicitWinnerPhrasesAreRecognized() {
+        assertEquals(Outcome.DRAGON, OutcomeTextRecognitionEngine.parse("DRAGON WINS").outcome)
+        assertEquals(Outcome.DRAGON, OutcomeTextRecognitionEngine.parse("WINNER: DRAGON").outcome)
+        assertEquals(Outcome.TIGER, OutcomeTextRecognitionEngine.parse("TIGER WON").outcome)
+        assertEquals(Outcome.TIGER, OutcomeTextRecognitionEngine.parse("TIGER - WIN").outcome)
+    }
+
+    @Test fun tieAndDrawResultWordsAreRecognizedWithoutCardSuitFalsePositive() {
         assertEquals(Outcome.TIE, OutcomeTextRecognitionEngine.parse("TIE").outcome)
+        assertEquals(Outcome.TIE, OutcomeTextRecognitionEngine.parse("DRAW RESULT").outcome)
         assertEquals(null, OutcomeTextRecognitionEngine.parse("HEARTS").outcome)
         assertEquals(null, OutcomeTextRecognitionEngine.parse("HU").outcome)
     }
 
-    @Test fun conflictingOutcomeLabelsAreNotConfirmed() {
-        val result = OutcomeTextRecognitionEngine.parse("DRAGON TIGER")
+    @Test fun conflictingWinnerPhrasesAreNotConfirmed() {
+        val result = OutcomeTextRecognitionEngine.parse("DRAGON WINS TIGER WINS")
         assertEquals(null, result.outcome)
         assertEquals(RecognitionStatus.INSUFFICIENT_DATA, result.status)
         assertTrue(result.confidence < 0.5f)
