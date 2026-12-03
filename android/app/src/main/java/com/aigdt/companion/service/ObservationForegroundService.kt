@@ -117,7 +117,7 @@ class ObservationForegroundService : LifecycleService() {
 
                 // Restore before starting OCR so the still-visible last result
                 // cannot be mistaken for a brand-new round after a restart.
-                roundTransitionGate.reset()
+                roundTransitionGate.seedLastAcceptedOutcome(_observationState.value.lastDetectedOutcome)
                 lifecycleScope.launch {
                     restoreSessionHistory(sessionId)
                     if (resultCode != 0 && dataIntent != null) {
@@ -212,6 +212,7 @@ class ObservationForegroundService : LifecycleService() {
                 observationStartTimeMs = System.currentTimeMillis()
             )
         }
+        updateNotification("Active — Screen Observation ON")
 
         startCaptureLoop()
     }
