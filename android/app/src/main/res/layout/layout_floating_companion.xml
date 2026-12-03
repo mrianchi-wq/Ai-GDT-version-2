@@ -4,7 +4,7 @@
     android:layout_width="220dp"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="@drawable/bg_overlay_panel"
+    android:background="@drawable/bg_overlay_panel_alt"
     android:elevation="8dp"
     android:padding="10dp">
 
