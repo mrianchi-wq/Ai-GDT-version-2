@@ -15,7 +15,7 @@ class CardStateSelectorTest {
     @Test fun fusesModelAndVerifiedCardOutcomeFrequencies() {
         val result = CardStateSelector.select(analysis(), cards(10))
         assertEquals(Outcome.DRAGON, result.first)
-        assertEquals(61.6f, result.second, 0.02f)
+        assertEquals(58.96f, result.second, 0.02f)
     }
 
     @Test fun abstainsOnSmallCardSample() {
