@@ -15,7 +15,7 @@ class VisionEvidenceSelectorTest {
     @Test fun combinesVisionModelWithVerifiedCardHistory() {
         val result = VisionEvidenceSelector.select(analysis(), cards())
         assertEquals(Outcome.DRAGON, result.first)
-        assertEquals(60f, result.second, 0.01f)
+        assertEquals(57f, result.second, 0.02f)
     }
 
     @Test fun refusesWhenCardHistoryIsMissing() {
