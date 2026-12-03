@@ -2,7 +2,7 @@ name: AI GDT CI
 
 on:
   push:
-    branches: [main, "launch-hardening/**", "security/**", "fix/**"]
+    branches: [main, "launch-hardening/**", "security/**", "fix/**", "feature/**"]
   pull_request:
     branches: [main, "security/**"]
   workflow_dispatch:
