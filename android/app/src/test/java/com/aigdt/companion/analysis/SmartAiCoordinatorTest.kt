@@ -87,7 +87,7 @@ class SmartAiCoordinatorTest {
         assertEquals(17, dragonDecision.targetRoundNumber)
         assertEquals(Outcome.DRAGON, dragonDecision.outcome)
         assertEquals(59, dragonDecision.evidencePct)
-        assertEquals("🐉 DRAGON · 58%", SmartAiCoordinator.formatDisplayLabel(dragonDecision))
+        assertEquals("🐉 DRAGON · 59%", SmartAiCoordinator.formatDisplayLabel(dragonDecision))
 
         val tigerDecision = SmartAiCoordinator.decideOrPreserveLock(
             currentLock = SmartOverlayDecision(),
