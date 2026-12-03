@@ -103,6 +103,7 @@ class ObservationForegroundService : LifecycleService() {
                             backendUrl = backendUrl,
                             totalRoundsObserved = 0,
                             stats = CompanionSessionStats(),
+                            nextRoundAnalysis = null,
                             predictionPerformance = PredictionPerformance(),
                             lastDetectedOutcome = null,
                             lastDetectionConfidence = 0f,
