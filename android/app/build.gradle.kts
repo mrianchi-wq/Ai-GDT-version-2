@@ -43,6 +43,9 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".d"
+        }
         release {
             isMinifyEnabled = false
             if (hasReleaseSigning) {
