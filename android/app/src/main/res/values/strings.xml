@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">AI GDT Companion</string>
+    <string name="app_name">AI GDT C</string>
     <string name="app_subtitle">Dragon vs Tiger Observation Laboratory</string>
     <string name="channel_name">AI GDT Observation Service</string>
     <string name="channel_desc">Active screen observation status and controls</string>
