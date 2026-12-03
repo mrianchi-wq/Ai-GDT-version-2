@@ -645,51 +645,39 @@ class FloatingOverlayService : Service() {
                         learningBadge.setTextColor(0xFF94A3B8.toInt())
                     }
 
-                    val rounds = state.totalRoundsObserved
                     val decision = state.smartDecision
-                    val (predictedOutcome, compactLabel) = OverlayLayoutPolicy.formatCompactPrediction(decision)
+                    val (predictedOutcome, _) = OverlayLayoutPolicy.formatCompactPrediction(decision)
                     val emojiLabel = SmartAiCoordinator.formatDisplayLabel(decision)
-                    val provisionalPrediction = OverlayLayoutPolicy.formatProvisionalPrediction(
-                        analysis = state.latestAnalysisSnapshot,
-                        eligible = state.observationStatus == ObservationStatus.OBSERVING &&
-                            state.isGameplayScreenDetected &&
-                            state.gameplayPhase == GameplayPhase.BETTING_OR_IDLE
-                    )
-                    val displayOutcome = predictedOutcome ?: provisionalPrediction?.first
-                    val displayLabel = if (predictedOutcome != null) emojiLabel else provisionalPrediction?.second
                     val isScreenUnreadable = state.observationStatus == ObservationStatus.OBSERVING &&
                         !state.isGameplayScreenDetected &&
                         (state.lastDetectionRawText == "GAME_NOT_RECOGNIZED" ||
                             state.lastDetectionRawText == "OCR processing failed")
 
-                    val snapshot = state.latestAnalysisSnapshot
-                    val dragonShare = snapshot?.dragonModelShare ?: decision.dragonPct
-                    val tieShare = snapshot?.tieModelShare ?: decision.tiePct
-                    val tigerShare = snapshot?.tigerModelShare ?: decision.tigerPct
-                    val hasModelShares = snapshot != null || decision.roundsAnalyzed > 0
-                    fun percentLabel(value: Float): String =
-                        if (hasModelShares && value.isFinite() && value >= 0f) "${(value.coerceIn(0f, 100f) + 0.5f).toInt()}%" else "—%"
-                    dragonPctText.text = percentLabel(dragonShare)
-                    tiePctText.text = percentLabel(tieShare)
-                    tigerPctText.text = percentLabel(tigerShare)
-
-                    val strongestOutcome = when {
-                        !hasModelShares -> null
-                        dragonShare >= tieShare && dragonShare >= tigerShare -> Outcome.DRAGON
-                        tigerShare >= tieShare -> Outcome.TIGER
-                        else -> Outcome.TIE
+                    // Show exactly one selected side and its own confidence score.
+                    // Dragon/Tiger/Tie confidence is independent evidence, not a forced
+                    // three-way percentage split.
+                    val hasSelection = predictedOutcome != null && decision.evidencePct != null
+                    val selectedPct = if (hasSelection) "${decision.evidencePct}%" else ""
+                    dragonPctText.visibility = if (hasSelection && predictedOutcome == Outcome.DRAGON) View.VISIBLE else View.GONE
+                    tiePctText.visibility = if (hasSelection && predictedOutcome == Outcome.TIE) View.VISIBLE else View.GONE
+                    tigerPctText.visibility = if (hasSelection && predictedOutcome == Outcome.TIGER) View.VISIBLE else View.GONE
+                    dragonImage.visibility = if (hasSelection && predictedOutcome == Outcome.DRAGON) View.VISIBLE else View.GONE
+                    tieImage.visibility = if (hasSelection && predictedOutcome == Outcome.TIE) View.VISIBLE else View.GONE
+                    tigerImage.visibility = if (hasSelection && predictedOutcome == Outcome.TIGER) View.VISIBLE else View.GONE
+                    when (predictedOutcome) {
+                        Outcome.DRAGON -> dragonPctText.text = selectedPct
+                        Outcome.TIGER -> tigerPctText.text = selectedPct
+                        Outcome.TIE -> tiePctText.text = selectedPct
+                        null -> Unit
                     }
-                    dragonImage.alpha = if (strongestOutcome == Outcome.DRAGON) 1f else 0.68f
-                    tieImage.alpha = if (strongestOutcome == Outcome.TIE) 1f else 0.68f
-                    tigerImage.alpha = if (strongestOutcome == Outcome.TIGER) 1f else 0.68f
+                    val displayLabel = if (hasSelection) emojiLabel else null
 
-                    estimateHeader.text = "ADVANCE ESTIMATE · NEXT ROUND R#${decision.targetRoundNumber}"
+                    estimateHeader.text = "ADVANCE RESULT · NEXT ROUND R#${decision.targetRoundNumber}"
                     stageText.text = when {
-                        predictedOutcome != null -> "Pre-result prediction locked · ${decision.roundsAnalyzed} rounds analysed"
-                        provisionalPrediction != null -> "Leading model share only · not a locked prediction"
+                        hasSelection -> "PRE-RESULT SIDE SELECTED · ${decision.roundsAnalyzed} rounds analysed"
                         isScreenUnreadable -> "Screen cannot be read — open Dragon vs Tiger table"
                         state.analysisStatus == AnalysisStatus.THINKING -> "Analysing available information"
-                        else -> state.pipelineStatusMessage.ifBlank { "No supported advance estimate yet" }
+                        else -> state.pipelineStatusMessage.ifBlank { "Waiting for a supported side selection" }
                     }
                     stageText.setTextColor(
                         when {
