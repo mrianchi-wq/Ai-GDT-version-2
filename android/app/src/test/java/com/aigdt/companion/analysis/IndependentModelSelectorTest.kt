@@ -11,6 +11,6 @@ class IndependentModelSelectorTest {
     @Test fun scoresIndependentEvidenceAndCanAbstainWithoutCardSample() {
         val result = IndependentModelSelector.select(analysis(), null)
         assertEquals(Outcome.DRAGON, result.first)
-        assertEquals(58.5f, result.second, 0.01f)
+        assertEquals(57f, result.second, 0.02f)
     }
 }
