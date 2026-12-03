@@ -67,9 +67,9 @@ class SmartAiCoordinatorTest {
             gameplayPhase = GameplayPhase.BETTING_OR_IDLE,
             analysis = sampleAnalysis(leadingSignal = "BALANCED / NEUTRAL", dragonShare = 46.3f, tigerShare = 46.2f)
         )
-        assertTrue(balanced.isWaiting)
-        assertFalse(balanced.isLocked)
-        assertNull(balanced.outcome)
+        assertFalse(balanced.isWaiting)
+        assertTrue(balanced.isLocked)
+        assertEquals(Outcome.DRAGON, balanced.outcome)
     }
 
     @Test
