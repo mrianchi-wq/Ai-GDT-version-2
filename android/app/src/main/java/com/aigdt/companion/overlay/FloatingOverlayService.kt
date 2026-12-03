@@ -22,6 +22,7 @@ import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.network.AiGdtDataEngineClient
+import com.aigdt.companion.recognition.OverlayPredictionEngine
 import com.aigdt.companion.service.ObservationForegroundService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +144,9 @@ class FloatingOverlayService : Service() {
                 return
             }
 
+            val updatedHistory = (state.recentOutcomes + outcome).takeLast(100)
+            val nextRoundSignal = OverlayPredictionEngine.evaluate(updatedHistory)
+
             ObservationForegroundService.updateState {
                 val newRounds = it.totalRoundsObserved + 1
                 val curStats = it.stats
@@ -174,7 +178,9 @@ class FloatingOverlayService : Service() {
                     lastDetectionConfidence = 1.0f,
                     lastDetectionTimestampMs = System.currentTimeMillis(),
                     totalRoundsObserved = newRounds,
-                    stats = updatedStats
+                    stats = updatedStats,
+                    recentOutcomes = updatedHistory,
+                    nextRoundSignal = nextRoundSignal
                 )
             }
 
@@ -285,26 +291,31 @@ class FloatingOverlayService : Service() {
                         RecognitionStatus.MANUAL_ENTRY -> "MANUAL: ${state.lastDetectedOutcome?.name ?: "—"}"
                     }
 
-                    // 5. Smart Estimates (Strictly Suppressed During Learning Mode)
+                    // 5. Next-round signal: this is a pre-result estimate, never a guarantee.
+                    val signal = state.nextRoundSignal
                     if (state.learningMode.isEnabled) {
                         estimateHeader.text = "LEARNING MODE ACTIVE"
-                        estimateText.text = "Directional suggestions suppressed (${state.learningMode.totalElapsedMinutes}m elapsed)"
+                        estimateText.text = "Suggestions paused · ${state.learningMode.totalElapsedMinutes}/30 min"
                         estimateText.setTextColor(0xFF94A3B8.toInt())
-                        estimateDisclaimer.text = "Analysis runs silently. Minimum learning duration: 30 minutes."
+                        estimateDisclaimer.text = "Collecting evidence silently. Turn Learning Mode off to view signals."
                     } else {
-                        estimateHeader.text = "EXPERIMENTAL ESTIMATE (UNCERTAIN)"
-                        if (rounds < 5) {
-                            estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
-                            estimateText.setTextColor(0xFF94A3B8.toInt())
-                            estimateDisclaimer.text = "Sample size too small. Past sequences cannot guarantee future outcomes."
-                        } else {
-                            val dEst = stats.experimentalDragonEstimate ?: stats.dragonPct
-                            val tEst = stats.experimentalTigerEstimate ?: stats.tigerPct
-                            val eEst = stats.experimentalTieEstimate ?: stats.tiePct
-                            estimateText.text = "D: ${dEst.toInt()}% | T: ${tEst.toInt()}% | Tie: ${eEst.toInt()}%"
-                            estimateText.setTextColor(0xFF38BDF8.toInt())
-                            estimateDisclaimer.text = "Empirical signal only. Historical frequencies cannot guarantee future outcomes."
+                        estimateHeader.text = "NEXT-ROUND SIGNAL · EXPERIMENTAL"
+                        val probabilities = "D ${signal.dragonPct.toInt()}%  T ${signal.tigerPct.toInt()}%  Tie ${signal.tiePct.toInt()}%"
+                        when {
+                            signal.status == "COLLECTING" -> {
+                                estimateText.text = "BUILDING HISTORY · ${signal.sampleSize}/30 rounds"
+                                estimateText.setTextColor(0xFF94A3B8.toInt())
+                            }
+                            signal.suggestedOutcome != null -> {
+                                estimateText.text = "LEAN: ${signal.suggestedOutcome.name}  |  $probabilities"
+                                estimateText.setTextColor(0xFF38BDF8.toInt())
+                            }
+                            else -> {
+                                estimateText.text = "NO CLEAR EDGE  |  $probabilities"
+                                estimateText.setTextColor(0xFFFBBF24.toInt())
+                            }
                         }
+                        estimateDisclaimer.text = "${signal.explanation} · Evidence only, not a guaranteed result."
                     }
 
                     // 6. Minimized summary
