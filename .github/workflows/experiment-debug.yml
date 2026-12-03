@@ -31,6 +31,12 @@ jobs:
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Identify experimental track
+        id: track
+        run: |
+          track="${GITHUB_REF_NAME#experiment/}"
+          track="${track%%-*}"
+          echo "id=$track" >> "$GITHUB_OUTPUT"
       - name: Run unit tests
         working-directory: android
         run: |
@@ -44,7 +50,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ai-gdt-${{ github.ref_name }}-debug-apk
+          name: AI-GDT-${{ steps.track.outputs.id }}-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
