@@ -26,6 +26,7 @@ import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.recognition.ResultRecognitionEngine
+import com.aigdt.companion.recognition.OverlayPredictionEngine
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -122,8 +123,10 @@ class ObservationForegroundService : LifecycleService() {
         }, null)
 
         val metrics = resources.displayMetrics
-        val width = 720
-        val height = 1280
+        // Match the captured surface to this device's actual display instead of
+        // forcing a 720x1280 buffer that can crop or distort other phone screens.
+        val width = metrics.widthPixels.coerceAtLeast(1)
+        val height = metrics.heightPixels.coerceAtLeast(1)
         val density = metrics.densityDpi
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
@@ -170,16 +173,22 @@ class ObservationForegroundService : LifecycleService() {
                         val rowStride = planes[0].rowStride
                         val rowPadding = rowStride - pixelStride * image.width
 
-                        val bitmap = Bitmap.createBitmap(
+                        val paddedBitmap = Bitmap.createBitmap(
                             image.width + rowPadding / pixelStride,
                             image.height,
                             Bitmap.Config.ARGB_8888
                         )
-                        bitmap.copyPixelsFromBuffer(buffer)
+                        paddedBitmap.copyPixelsFromBuffer(buffer)
+                        // Remove row-stride padding before OCR so recognition sees
+                        // the real screen image, not an artificially widened frame.
+                        val bitmap = Bitmap.createBitmap(paddedBitmap, 0, 0, image.width, image.height)
+                        paddedBitmap.recycle()
 
-                        // Analyze frame with ML Kit OCR
-                        val observationResult = recognitionEngine.analyzeFrame(bitmap)
-                        bitmap.recycle()
+                        val observationResult = try {
+                            recognitionEngine.analyzeFrame(bitmap)
+                        } finally {
+                            bitmap.recycle()
+                        }
 
                         if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
                             handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
@@ -242,6 +251,9 @@ class ObservationForegroundService : LifecycleService() {
             currentState.learningMode
         }
 
+        val updatedHistory = (currentState.recentOutcomes + outcome).takeLast(100)
+        val nextRoundSignal = OverlayPredictionEngine.evaluate(updatedHistory)
+
         updateState {
             it.copy(
                 lastDetectedOutcome = outcome,
@@ -250,6 +262,8 @@ class ObservationForegroundService : LifecycleService() {
                 lastDetectionTimestampMs = System.currentTimeMillis(),
                 totalRoundsObserved = newRounds,
                 stats = updatedStats,
+                recentOutcomes = updatedHistory,
+                nextRoundSignal = nextRoundSignal,
                 learningMode = updatedLearning
             )
         }
