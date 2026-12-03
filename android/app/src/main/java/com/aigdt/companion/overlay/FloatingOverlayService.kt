@@ -47,13 +47,48 @@ import kotlinx.coroutines.launch
  */
 class FloatingOverlayService : Service() {
 
+    companion object {
+        const val ACTION_ENABLE_TOUCH_THROUGH = "com.aigdt.companion.overlay.ENABLE_TOUCH_THROUGH"
+        const val ACTION_RESTORE_OVERLAY_CONTROLS = "com.aigdt.companion.overlay.RESTORE_OVERLAY_CONTROLS"
+    }
+
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
+    private var windowParams: WindowManager.LayoutParams? = null
+    private var touchThroughEnabled = false
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var stateCollectJob: Job? = null
     private val apiClient = AiGdtDataEngineClient()
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_ENABLE_TOUCH_THROUGH -> setTouchThrough(true)
+            ACTION_RESTORE_OVERLAY_CONTROLS -> setTouchThrough(false)
+        }
+        return START_STICKY
+    }
+
+    private fun setTouchThrough(enabled: Boolean) {
+        val params = windowParams ?: return
+        val view = overlayView ?: return
+        if (touchThroughEnabled == enabled) return
+        touchThroughEnabled = enabled
+        params.flags = if (enabled) {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        }
+        try {
+            windowManager?.updateViewLayout(view, params)
+        } catch (_: IllegalArgumentException) {
+            touchThroughEnabled = false
+            return
+        }
+        overlayView?.findViewById<Button>(R.id.btn_overlay_touch_mode)?.text =
+            if (enabled) "GAME TOUCH: ON" else "GAME TOUCH: OFF"
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -87,6 +122,9 @@ class FloatingOverlayService : Service() {
             x = 24
             y = 120
         }
+
+        windowParams = params
+        overlayView?.alpha = 0.88f // Keep the game clearly visible beneath the compact panel.
 
         // Enable Drag / Repositioning via top header and icon handle
         var initialX = 0
@@ -135,6 +173,10 @@ class FloatingOverlayService : Service() {
             contentContainer?.visibility = View.VISIBLE
             miniBar?.visibility = View.GONE
             ObservationForegroundService.updateState { it.copy(isOverlayMinimized = false) }
+        }
+
+        overlayView?.findViewById<Button>(R.id.btn_overlay_touch_mode)?.setOnClickListener {
+            setTouchThrough(true)
         }
 
         // Manual Result Recording from Overlay (with duplicate suppression)
@@ -392,6 +434,7 @@ class FloatingOverlayService : Service() {
             windowManager?.removeView(overlayView)
             overlayView = null
         }
+        windowParams = null
         ObservationForegroundService.updateState { it.copy(isOverlayShowing = false) }
         super.onDestroy()
     }
