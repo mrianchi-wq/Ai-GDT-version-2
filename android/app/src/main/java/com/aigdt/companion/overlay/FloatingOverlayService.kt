@@ -264,9 +264,9 @@ class FloatingOverlayService : Service() {
                         stats = state.stats
                     )
                     smartStatus.text = if (decision.isWaiting) "SMART AI • WAIT" else "SMART AI • ACTIVE SIGNAL"
-                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "🐉 DRAGON\\n${decision.displayedPercent}% HISTORICAL" else ""
-                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "🐅 TIGER\\n${decision.displayedPercent}% HISTORICAL" else ""
-                    smartTie.text = if (decision.outcome == Outcome.TIE) "⚖ TIE\\n${decision.displayedPercent}% HISTORICAL" else ""
+                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "🐉 DRAGON\n${decision.displayedPercent}% HISTORICAL" else ""
+                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "🐅 TIGER\n${decision.displayedPercent}% HISTORICAL" else ""
+                    smartTie.text = if (decision.outcome == Outcome.TIE) "⚖ TIE\n${decision.displayedPercent}% HISTORICAL" else ""
                     val highlight = when (decision.outcome) {
                         Outcome.DRAGON -> smartDragon
                         Outcome.TIGER -> smartTiger
