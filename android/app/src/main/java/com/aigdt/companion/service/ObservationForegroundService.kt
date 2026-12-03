@@ -27,6 +27,7 @@ import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.analysis.PredictionPerformanceTracker
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.recognition.ResultRecognitionEngine
+import com.aigdt.companion.recognition.OutcomeRoundTransitionGate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +71,7 @@ class ObservationForegroundService : LifecycleService() {
     private var observationLoopJob: Job? = null
 
     private val recognitionEngine = ResultRecognitionEngine()
+    private val roundTransitionGate = OutcomeRoundTransitionGate()
     private val apiClient = AiGdtDataEngineClient()
 
     override fun onCreate() {
@@ -93,6 +95,7 @@ class ObservationForegroundService : LifecycleService() {
                 startForeground(NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"))
 
                 if (resultCode != 0 && dataIntent != null) {
+                    roundTransitionGate.reset()
                     initMediaProjection(resultCode, dataIntent)
                 }
             }
@@ -183,9 +186,13 @@ class ObservationForegroundService : LifecycleService() {
                         bitmap.recycle()
                         updateState { it.copy(lastRecognizedCards = observationResult.recognizedCards) }
 
-                        if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
-                            handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
-                        } else {
+                        val candidate = if (
+                            observationResult.status == RecognitionStatus.CONFIRMED
+                        ) observationResult.outcome else null
+                        val acceptedRound = roundTransitionGate.onFrame(candidate)
+                        if (acceptedRound != null) {
+                            handleDetectedOutcome(acceptedRound, observationResult.confidence)
+                        } else if (candidate == null) {
                             updateState {
                                 it.copy(
                                     lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
@@ -205,12 +212,8 @@ class ObservationForegroundService : LifecycleService() {
 
     private fun handleDetectedOutcome(outcome: Outcome, confidence: Float) {
         val currentState = _observationState.value
-        // Avoid duplicate spam if same outcome detected within 4 seconds
-        val timeSinceLast = System.currentTimeMillis() - currentState.lastDetectionTimestampMs
-        if (currentState.lastDetectedOutcome == outcome && timeSinceLast < 4000L) {
-            return
-        }
-
+        // Duplicate/persistent banners are filtered by OutcomeRoundTransitionGate
+        // before this method is called. No time-only heuristic is used here.
         val newRounds = currentState.totalRoundsObserved + 1
         val curStats = currentState.stats
         val newD = curStats.dragonCount + (if (outcome == Outcome.DRAGON) 1 else 0)
