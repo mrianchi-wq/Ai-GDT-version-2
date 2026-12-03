@@ -185,9 +185,9 @@
                 android:id="@+id/tv_overlay_estimate_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Awaiting Session Data"
+                android:text="Waiting for next-round analysis"
                 android:textColor="#38BDF8"
-                android:textSize="10sp"
+                android:textSize="16sp"
                 android:textStyle="bold"
                 android:layout_marginTop="1dp" />
 
