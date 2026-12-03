@@ -1,5 +1,6 @@
 package com.aigdt.companion.overlay
 
+import com.aigdt.companion.model.AnalysisSnapshot
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.SmartOverlayDecision
@@ -80,6 +81,33 @@ object OverlayLayoutPolicy {
             Outcome.TIE -> "TIE · ${pct}%"
         }
         return decision.outcome to text
+    }
+
+    /**
+     * Returns the highest current model share as a clearly-labelled provisional display
+     * when there is enough history and the live table is in its pre-result betting phase.
+     * This is not a locked prediction and must never be shown as a proven edge.
+     */
+    fun formatProvisionalPrediction(
+        analysis: AnalysisSnapshot?,
+        eligible: Boolean
+    ): Pair<Outcome, String>? {
+        if (!eligible || analysis == null || analysis.roundsAnalyzed < 5) return null
+
+        val shares = listOf(
+            Outcome.DRAGON to analysis.dragonModelShare,
+            Outcome.TIGER to analysis.tigerModelShare,
+            Outcome.TIE to analysis.tieModelShare
+        ).filter { (_, share) -> share.isFinite() && share > 0f }
+
+        val (outcome, share) = shares.maxByOrNull { it.second } ?: return null
+        val pct = share.roundToInt().coerceIn(1, 85)
+        val label = when (outcome) {
+            Outcome.DRAGON -> "🐉 DRAGON · TOP SHARE $pct%"
+            Outcome.TIGER -> "🐅 TIGER · TOP SHARE $pct%"
+            Outcome.TIE -> "🟰 TIE · TOP SHARE $pct%"
+        }
+        return outcome to label
     }
 
     fun dpToPx(dp: Int, density: Float): Int = (dp * density).roundToInt().coerceAtLeast(1)
