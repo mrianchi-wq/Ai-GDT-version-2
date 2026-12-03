@@ -1,35 +1,29 @@
 package com.aigdt.companion.analysis
 
-import com.aigdt.companion.model.CompanionSessionStats
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.PredictionPerformance
 
-/**
- * Scores the candidate derived from the history available before a new result.
- * It never uses the just-revealed result to create the prediction being scored.
- */
+/** Scores exactly the candidate that was visible before the new result arrived. */
 object PredictionPerformanceTracker {
     fun evaluatePriorPrediction(
-        priorStats: CompanionSessionStats,
+        priorDecision: SmartOverlayDecision,
         priorPerformance: PredictionPerformance,
-        verifiedOutcome: Outcome
+        recordedOutcome: Outcome
     ): PredictionPerformance {
-        val priorEstimate = SmartPredictionEngine.estimate(priorStats)
-        // Never score a signal before the same evidence threshold required by the overlay.
-        val lockedPrediction = priorEstimate.strongest
-            ?.takeIf { priorEstimate.isEvidenceSufficient }
+        val lockedPrediction = priorDecision.outcome
+            ?.takeIf { !priorDecision.isWaiting }
             ?: return priorPerformance.copy(
                 lastPrediction = null,
-                lastActualOutcome = verifiedOutcome
+                lastActualOutcome = recordedOutcome
             )
 
-        val correct = lockedPrediction == verifiedOutcome
+        val correct = lockedPrediction == recordedOutcome
         return priorPerformance.copy(
             totalPredictions = priorPerformance.totalPredictions + 1,
             correctPredictions = priorPerformance.correctPredictions + if (correct) 1 else 0,
             incorrectPredictions = priorPerformance.incorrectPredictions + if (correct) 0 else 1,
             lastPrediction = lockedPrediction,
-            lastActualOutcome = verifiedOutcome
+            lastActualOutcome = recordedOutcome
         )
     }
 }
