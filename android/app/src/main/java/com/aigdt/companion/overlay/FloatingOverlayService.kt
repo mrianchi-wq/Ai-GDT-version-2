@@ -331,9 +331,9 @@ class FloatingOverlayService : Service() {
                     val dragonSignal = analysis?.dragonSignalPct?.coerceIn(0f, 100f)
                     val tigerSignal = analysis?.tigerSignalPct?.coerceIn(0f, 100f)
                     val tieSignal = analysis?.tieSignalPct?.coerceIn(0f, 100f)
-                    smartDragon.text = if (hasLiveSignal) "🐉 DRAGON\\n" + (dragonSignal?.toInt() ?: 0) + "%" else "🐉 DRAGON\\n--%"
-                    smartTiger.text = if (hasLiveSignal) "🐅 TIGER\\n" + (tigerSignal?.toInt() ?: 0) + "%" else "🐅 TIGER\\n--%"
-                    smartTie.text = if (hasLiveSignal) "T • TIE\\n" + (tieSignal?.toInt() ?: 0) + "%" else "T • TIE\\n--%"
+                    smartDragon.text = if (hasLiveSignal) "🐉 DRAGON\n" + (dragonSignal?.toInt() ?: 0) + "%" else "🐉 DRAGON\n--%"
+                    smartTiger.text = if (hasLiveSignal) "🐅 TIGER\n" + (tigerSignal?.toInt() ?: 0) + "%" else "🐅 TIGER\n--%"
+                    smartTie.text = if (hasLiveSignal) "T • TIE\n" + (tieSignal?.toInt() ?: 0) + "%" else "T • TIE\n--%"
                     val highlight = when (decision.outcome) {
                         Outcome.DRAGON -> smartDragon
                         Outcome.TIGER -> smartTiger
