@@ -11,7 +11,7 @@ export const PatternsView: React.FC<PatternsViewProps> = ({ session, analysis })
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6">
         <h1 className="text-xl font-bold text-white font-display">
           Pattern &amp; Streak Structure Laboratory
         </h1>
@@ -23,7 +23,7 @@ export const PatternsView: React.FC<PatternsViewProps> = ({ session, analysis })
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5">
+        <div className="ai-gdt-surface rounded-2xl p-5">
           <div className="text-xs text-slate-400">Decisive Alternation (Chop) vs Clustering</div>
           <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
             <div>
@@ -58,7 +58,7 @@ export const PatternsView: React.FC<PatternsViewProps> = ({ session, analysis })
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5">
+        <div className="ai-gdt-surface rounded-2xl p-5">
           <div className="text-xs text-slate-400">Mean Streak Length by Outcome</div>
           <dl className="grid grid-cols-3 gap-2 mt-3 font-mono tabular-nums">
             <div>
@@ -85,7 +85,7 @@ export const PatternsView: React.FC<PatternsViewProps> = ({ session, analysis })
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5">
+        <div className="ai-gdt-surface rounded-2xl p-5">
           <div className="text-xs text-slate-400">Maximum Recorded Streak Lengths</div>
           <dl className="grid grid-cols-3 gap-2 mt-3 font-mono tabular-nums">
             <div>
@@ -113,7 +113,7 @@ export const PatternsView: React.FC<PatternsViewProps> = ({ session, analysis })
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="border-b border-slate-800/80 pb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white font-display">
@@ -169,7 +169,7 @@ export const PatternsView: React.FC<PatternsViewProps> = ({ session, analysis })
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-6 rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+        <div className="lg:col-span-6 ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="border-b border-slate-800/80 pb-3">
             <h2 className="text-base font-bold text-white font-display">
               Streak Length Distribution Table
@@ -209,7 +209,7 @@ export const PatternsView: React.FC<PatternsViewProps> = ({ session, analysis })
           </div>
         </div>
 
-        <div className="lg:col-span-6 rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+        <div className="lg:col-span-6 ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="border-b border-slate-800/80 pb-3">
             <h2 className="text-base font-bold text-white font-display">
               Detected Historical Formations

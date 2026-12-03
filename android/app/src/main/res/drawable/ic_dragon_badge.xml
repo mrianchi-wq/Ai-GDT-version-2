@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Sapphire crest background -->
+    <path
+        android:fillColor="#1E3A8A"
+        android:pathData="M12,2L20,6V12.5C20,17.2 16.6,21.1 12,22C7.4,21.1 4,17.2 4,12.5V6L12,2Z" />
+    <!-- Dragon flame emblem -->
+    <path
+        android:fillColor="#60A5FA"
+        android:pathData="M12.7,5.2C14.8,7.4 16.2,9.7 15.8,12.4C15.5,14.5 14.1,16.2 12,16.8C9.8,16.2 8.4,14.3 8.5,12C8.6,10.2 9.5,8.7 10.6,7.6C10.5,9.3 11.2,10.2 12.1,10.8C11.9,8.7 12.1,7.1 12.7,5.2Z" />
+    <path
+        android:fillColor="#DBEAFE"
+        android:pathData="M12,11.8C12.9,12.6 13.4,13.6 13.1,14.7C12.9,15.5 12.4,16 12,16.3C11.4,16 11,15.3 11,14.4C11,13.4 11.4,12.5 12,11.8Z" />
+</vector>

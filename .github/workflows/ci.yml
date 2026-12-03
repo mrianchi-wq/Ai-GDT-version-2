@@ -1,0 +1,153 @@
+name: AI GDT CI
+
+on:
+  push:
+    branches: [main, "launch-hardening/**", "security/**", "fix/**"]
+  pull_request:
+    branches: [main, "security/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ai-gdt-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web typecheck, tests and production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript check
+        run: npm run lint
+      - name: Core analysis tests
+        run: npm test
+      - name: Production web build
+        run: npm run build
+      - name: Backend authentication and isolation smoke tests
+        run: npm run test:server
+      - name: Dev server startup smoke test
+        shell: bash
+        run: |
+          PORT=3000 npm run dev > /tmp/ai-gdt-dev-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:3000/api/health > /tmp/ai-gdt-health.json; then
+              cat /tmp/ai-gdt-health.json
+              curl --fail --silent http://127.0.0.1:3000/ > /dev/null
+              echo "Development server and web app responded successfully."
+              exit 0
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "Development server exited before becoming healthy."
+              cat /tmp/ai-gdt-dev-server.log
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Development server did not become healthy within 90 seconds."
+          cat /tmp/ai-gdt-dev-server.log
+          exit 1
+
+  android:
+    name: Android companion debug build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+      - name: Install Android 16 SDK
+        run: |
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+      - name: Restore Android Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-android-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-android-gradle-
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Build Android Debug APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:assembleDebug
+          test -s app/build/outputs/apk/debug/app-debug.apk
+      - name: Run Android Unit Tests
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :app:testDebugUnitTest
+      - name: Verify and enable KVM for emulator
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm is unavailable on this GitHub-hosted runner; the Android emulator cannot use hardware acceleration."
+            exit 1
+          fi
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+          "$ANDROID_HOME/platform-tools/adb" kill-server || true
+          "$ANDROID_HOME/platform-tools/adb" start-server
+      - name: Run Android Keystore security tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: aosp_atd
+          arch: x86_64
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            adb devices
+            cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest
+      - name: Emulator diagnostics on failure
+        if: failure()
+        run: |
+          ls -la /dev/kvm || true
+          "$ANDROID_HOME/platform-tools/adb" devices -l || true
+          ls -la "$HOME/.android/avd" 2>/dev/null || true
+      - name: Install ClamAV scanner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav clamav-freshclam
+      - name: Refresh malware signatures
+        run: |
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+      - name: Scan tracked source files and generated Android APK
+        run: |
+          git ls-files -z | xargs -0 clamscan --infected --no-summary
+          clamscan --infected --no-summary android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-gdt-companion-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

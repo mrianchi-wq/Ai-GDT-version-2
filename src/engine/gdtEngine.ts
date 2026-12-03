@@ -11,6 +11,7 @@ import {
   LearningState,
   MathematicalAnalysisDetail,
   ModulePerformanceRecord,
+  ModuleSignals,
   NextRoundAnalysis,
   ObservationState,
   Outcome,
@@ -70,10 +71,13 @@ export function createInitialLearningState(): LearningState {
       contraryCount: 0,
       alignmentRatePct: null,
       brierScore: null,
+      brierEvaluatedRounds: 0,
     };
   }
   return {
     totalEvaluatedRounds: 0,
+    compositeBrierScore: null,
+    compositeBrierEvaluatedRounds: 0,
     modulePerformance,
     evaluationLog: [],
   };
@@ -1873,7 +1877,7 @@ export function computeTenAnalyticalModules(
  *
  * CRITICAL REQUIREMENTS:
  * - Never claims 100% or absolute certainty
- * - Bounded within realistic Bayesian posterior intervals (max capped around 70-75%)
+ * - Emits normalized ensemble allocations; these are not calibrated event probabilities
  * - Shows limited evidence notice when sample is small
  * - Details module agreement and conflicts explicitly
  */
@@ -1889,7 +1893,7 @@ export function computeNextRoundAnalysis(
   contradictions: ContradictionPair[]
 ): NextRoundAnalysis {
   const n = core.totalRounds;
-  const disclaimer = 'Statistical signal only — not a guaranteed outcome.';
+  const disclaimer = 'Uncalibrated statistical model allocation only — not a calibrated event probability or guaranteed outcome.';
 
   // If session is completely empty or has under 3 rounds
   if (n < 3) {
@@ -2082,11 +2086,11 @@ export function computeNextRoundAnalysis(
   // Hard ceiling: NEVER claim 100% or absolute certainty
   const confidenceScore = Number(Math.min(85.0, Math.max(15.0, baseConf)).toFixed(1));
 
-  let confidenceLabel = `${confidenceScore}% Analytical Strength`;
+  let confidenceLabel = `${confidenceScore}% Analytical Strength (not calibrated probability)`;
   if (isEvidenceLimited) {
-    confidenceLabel = `${confidenceScore}% (Preliminary Sample — Evidence is limited)`;
+    confidenceLabel = `${confidenceScore}% Analytical Strength (limited sample; not calibrated probability)`;
   } else if (isConflicted) {
-    confidenceLabel = `${confidenceScore}% (Conflicted Evidence — Reduced Signal Strength)`;
+    confidenceLabel = `${confidenceScore}% Analytical Strength (conflicted evidence; not calibrated probability)`;
   }
 
   const evidenceLimitationNote = isEvidenceLimited
@@ -2270,6 +2274,27 @@ export function analyzeSession(session: SessionData): FullAnalysisReport {
   };
 }
 
+export function computeMulticlassBrierScore(
+  probabilities: ModuleSignals,
+  actualOutcome: Outcome
+): number | null {
+  const values = [probabilities.dragonPct, probabilities.tigerPct, probabilities.tiePct];
+  if (values.some((value) => !Number.isFinite(value) || value < 0)) return null;
+  const total = values.reduce((sum, value) => sum + value, 0);
+  if (!Number.isFinite(total) || total <= 0) return null;
+
+  const [dragon, tiger, tie] = values.map((value) => value / total);
+  const targetDragon = actualOutcome === 'DRAGON' ? 1 : 0;
+  const targetTiger = actualOutcome === 'TIGER' ? 1 : 0;
+  const targetTie = actualOutcome === 'TIE' ? 1 : 0;
+  const score = (
+    (dragon - targetDragon) ** 2 +
+    (tiger - targetTiger) ** 2 +
+    (tie - targetTie) ** 2
+  ) / 2;
+  return Number(score.toFixed(6));
+}
+
 export function evaluateAndAppendRound(
   session: SessionData,
   newOutcome: Outcome,
@@ -2278,12 +2303,16 @@ export function evaluateAndAppendRound(
     source?: 'OBSERVED' | 'MANUAL';
     recognitionStatus?: 'CONFIRMED' | 'INSUFFICIENT_DATA' | 'MANUAL_ENTRY';
     confidenceScore?: number;
+    dragonCard?: string;
+    tigerCard?: string;
   }
 ): SessionData {
   const priorReport = analyzeSession(session);
   const moduleSignalsAtEntry: Record<string, SignalDirection> = {};
+  const moduleProbabilityAllocationsAtEntry: Record<string, ModuleSignals> = {};
   for (const m of priorReport.modules) {
     moduleSignalsAtEntry[m.moduleId] = m.signal;
+    moduleProbabilityAllocationsAtEntry[m.moduleId] = { ...m.independentSignals };
   }
 
   const mod9 = priorReport.modules.find((m) => m.moduleNumber === 9);
@@ -2306,9 +2335,17 @@ export function evaluateAndAppendRound(
     timestamp,
     observedCompositeSignal,
     moduleSignalsAtEntry,
+    moduleProbabilityAllocationsAtEntry,
+    compositeProbabilityAllocationAtEntry: {
+      dragonPct: priorReport.nextRound.dragonSignalPct,
+      tigerPct: priorReport.nextRound.tigerSignalPct,
+      tiePct: priorReport.nextRound.tieSignalPct,
+    },
     source: meta?.source || 'MANUAL',
     recognitionStatus: meta?.recognitionStatus || 'MANUAL_ENTRY',
     confidenceScore: meta?.confidenceScore,
+    ...(meta?.dragonCard ? { dragonCard: meta.dragonCard } : {}),
+    ...(meta?.tigerCard ? { tigerCard: meta.tigerCard } : {}),
   };
 
   const updatedRounds = [...session.rounds, newRound];
@@ -2352,16 +2389,49 @@ export function recomputeLearningState(rounds: RoundRecord[]): LearningState {
   const state = createInitialLearningState();
 
   for (const r of rounds) {
-    if (!r.moduleSignalsAtEntry) continue;
+    if (
+      !r.moduleSignalsAtEntry &&
+      !r.moduleProbabilityAllocationsAtEntry &&
+      !r.compositeProbabilityAllocationAtEntry
+    ) continue;
 
     let anyEvaluatedInRound = false;
+    const compositeBrier = r.compositeProbabilityAllocationAtEntry
+      ? computeMulticlassBrierScore(r.compositeProbabilityAllocationAtEntry, r.result)
+      : null;
+    if (compositeBrier !== null) {
+      state.compositeBrierEvaluatedRounds++;
+      const previous = state.compositeBrierScore ?? 0;
+      state.compositeBrierScore = Number(
+        ((previous * (state.compositeBrierEvaluatedRounds - 1) + compositeBrier) /
+          state.compositeBrierEvaluatedRounds).toFixed(6)
+      );
+      anyEvaluatedInRound = true;
+    }
+
     for (const modDef of MODULE_DEFINITIONS) {
-      const sig = r.moduleSignalsAtEntry[modDef.id];
+      const rec = state.modulePerformance[modDef.id];
+      const sig = r.moduleSignalsAtEntry?.[modDef.id];
+      const allocation = r.moduleProbabilityAllocationsAtEntry?.[modDef.id];
+      // An insufficient module has not issued an allocation and must not be
+      // scored against a placeholder baseline.
+      const brier = sig && sig !== 'INSUFFICIENT DATA' && allocation
+        ? computeMulticlassBrierScore(allocation, r.result)
+        : null;
+      if (brier !== null) {
+        rec.brierEvaluatedRounds++;
+        const previousBrier = rec.brierScore ?? 0;
+        rec.brierScore = Number(
+          ((previousBrier * (rec.brierEvaluatedRounds - 1) + brier) /
+            rec.brierEvaluatedRounds).toFixed(6)
+        );
+        anyEvaluatedInRound = true;
+      }
+
       if (!sig || sig === 'INSUFFICIENT DATA' || sig === 'NEUTRAL / BALANCED') {
         continue;
       }
       anyEvaluatedInRound = true;
-      const rec = state.modulePerformance[modDef.id];
       rec.evaluatedRounds++;
 
       const isAligned =
@@ -2375,11 +2445,6 @@ export function recomputeLearningState(rounds: RoundRecord[]): LearningState {
         rec.contraryCount++;
       }
       rec.alignmentRatePct = Number(((rec.alignedCount / rec.evaluatedRounds) * 100).toFixed(1));
-      const err = isAligned ? 0.25 : 0.75;
-      const prevBrier = rec.brierScore ?? 0;
-      rec.brierScore = Number(
-        ((prevBrier * (rec.evaluatedRounds - 1) + err * err) / rec.evaluatedRounds).toFixed(4)
-      );
     }
 
     if (r.observedCompositeSignal && r.observedCompositeSignal !== 'INSUFFICIENT DATA') {

@@ -16,13 +16,12 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <!-- Move / Drag Icon Indicator -->
         <ImageView
             android:id="@+id/iv_move_handle"
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:src="@android:drawable/ic_menu_sort_by_size"
-            android:tint="#F59E0B"
+            android:tint="#38BDF8"
             android:contentDescription="Move overlay handle" />
 
         <TextView
@@ -30,13 +29,30 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="6dp"
-            android:text="AI GDT COMPANION"
-            android:textColor="#F59E0B"
+            android:text="SMART AI"
+            android:textColor="#38BDF8"
             android:textStyle="bold"
             android:textSize="10sp"
-            android:letterSpacing="0.05" />
+            android:letterSpacing="0.06" />
 
-        <!-- Minimize Button -->
+        <Button
+            android:id="@+id/btn_overlay_touch_through"
+            android:layout_width="wrap_content"
+            android:layout_height="20dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
+            android:layout_marginEnd="4dp"
+            android:background="#1E293B"
+            android:text="PASS"
+            android:textColor="#FBBF24"
+            android:textSize="8sp"
+            android:textStyle="bold"
+            android:contentDescription="Enable touch-through mode" />
+
         <ImageButton
             android:id="@+id/btn_minimize_overlay"
             android:layout_width="22dp"
@@ -46,7 +62,6 @@
             android:tint="#94A3B8"
             android:contentDescription="Minimize overlay" />
 
-        <!-- Close / Dismiss Button -->
         <ImageButton
             android:id="@+id/btn_close_overlay"
             android:layout_width="22dp"
@@ -55,7 +70,7 @@
             android:background="?android:attr/selectableItemBackground"
             android:src="@android:drawable/ic_menu_close_clear_cancel"
             android:tint="#EF4444"
-            android:contentDescription="Dismiss overlay" />
+            android:contentDescription="Turn overlay off" />
     </LinearLayout>
 
     <!-- Collapsible Content Container -->
@@ -68,11 +83,11 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#334155"
+            android:background="#2A3654"
             android:layout_marginTop="5dp"
             android:layout_marginBottom="5dp" />
 
-        <!-- Observation & Learning Mode Indicators -->
+        <!-- Minimal Observation & Learning Mode Status -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -84,10 +99,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="OBSERVATION: OFF"
+                android:text="OBS: OFF"
                 android:textColor="#38BDF8"
                 android:textStyle="bold"
-                android:textSize="10sp" />
+                android:textSize="9sp" />
 
             <TextView
                 android:id="@+id/tv_overlay_learning_badge"
@@ -99,109 +114,64 @@
                 android:textSize="9sp" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tv_overlay_round"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Round #0 | D:0 T:0 E:0"
-            android:textColor="#94A3B8"
-            android:textSize="10sp"
-            android:layout_marginTop="2dp" />
-
-        <!-- Historical Breakdown Row -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="3dp">
-
-            <TextView
-                android:id="@+id/tv_overlay_counts"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="D: 0%  T: 0%  Tie: 0%"
-                android:textColor="#CBD5E1"
-                android:textSize="9sp" />
-
-            <TextView
-                android:id="@+id/tv_overlay_streak"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Streak: —"
-                android:textColor="#F59E0B"
-                android:textSize="9sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Detected Result Readout -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#1E293B"
-            android:padding="5dp"
-            android:layout_marginTop="5dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="LAST DETECTED RESULT"
-                android:textColor="#94A3B8"
-                android:textSize="8sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tv_overlay_last_result"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Awaiting Entry"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:textSize="12sp"
-                android:layout_marginTop="1dp" />
-        </LinearLayout>
-
-        <!-- Experimental Estimate / Suppressed in Learning Mode -->
+        <!-- Essential Smart AI Prediction Output ONLY -->
         <LinearLayout
             android:id="@+id/ll_overlay_estimate_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#0F172A"
-            android:padding="5dp"
-            android:layout_marginTop="4dp">
+            android:background="#B3070B18"
+            android:padding="8dp"
+            android:layout_marginTop="5dp">
 
             <TextView
                 android:id="@+id/tv_overlay_estimate_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="EXPERIMENTAL ESTIMATE (UNCERTAIN)"
-                android:textColor="#F59E0B"
+                android:text="NEXT ROUND"
+                android:textColor="#94A3B8"
                 android:textSize="8sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/tv_overlay_estimate_text"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Awaiting Session Data"
-                android:textColor="#38BDF8"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:layout_marginTop="1dp" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="4dp">
+
+                <ImageView
+                    android:id="@+id/iv_overlay_prediction_icon"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="6dp"
+                    android:src="@drawable/ic_ai_waiting"
+                    android:contentDescription="Smart AI outcome icon" />
+
+                <TextView
+                    android:id="@+id/tv_overlay_estimate_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="WAITING FOR SUFFICIENT DATA"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/tv_overlay_estimate_disclaimer"
+                android:id="@+id/tv_overlay_pipeline_stage"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Empirical signal only. No guaranteed outcome."
-                android:textColor="#64748B"
-                android:textSize="7sp"
-                android:layout_marginTop="1dp" />
+                android:text="Insufficient evidence"
+                android:textColor="#94A3B8"
+                android:textSize="8sp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:layout_marginTop="3dp" />
         </LinearLayout>
 
-        <!-- Quick Manual Entry Row (Prevents Duplicates) -->
+        <!-- Quick Session Sync Buttons -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -211,7 +181,7 @@
             <Button
                 android:id="@+id/btn_overlay_d"
                 android:layout_width="0dp"
-                android:layout_height="28dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="2dp"
                 android:text="D"
@@ -224,7 +194,7 @@
             <Button
                 android:id="@+id/btn_overlay_e"
                 android:layout_width="0dp"
-                android:layout_height="28dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="2dp"
                 android:text="Tie"
@@ -237,7 +207,7 @@
             <Button
                 android:id="@+id/btn_overlay_t"
                 android:layout_width="0dp"
-                android:layout_height="28dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:text="T"
                 android:textSize="10sp"
@@ -247,7 +217,7 @@
                 android:padding="0dp" />
         </LinearLayout>
 
-        <!-- Controls: Pause/Resume Observation, Undo & Stop -->
+        <!-- Observation Controls -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -257,10 +227,10 @@
             <Button
                 android:id="@+id/btn_overlay_pause_resume"
                 android:layout_width="0dp"
-                android:layout_height="26dp"
+                android:layout_height="24dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="2dp"
-                android:text="PAUSE"
+                android:text="START"
                 android:textSize="8sp"
                 android:textStyle="bold"
                 android:textColor="#38BDF8"
@@ -270,7 +240,7 @@
             <Button
                 android:id="@+id/btn_overlay_undo"
                 android:layout_width="0dp"
-                android:layout_height="26dp"
+                android:layout_height="24dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="2dp"
                 android:text="UNDO"
@@ -283,7 +253,7 @@
             <Button
                 android:id="@+id/btn_overlay_stop"
                 android:layout_width="0dp"
-                android:layout_height="26dp"
+                android:layout_height="24dp"
                 android:layout_weight="1"
                 android:text="STOP"
                 android:textSize="8sp"
@@ -295,7 +265,7 @@
 
     </LinearLayout>
 
-    <!-- Minimized pill bar (shown when minimized) -->
+    <!-- Minimized pill bar -->
     <LinearLayout
         android:id="@+id/ll_overlay_minimized_bar"
         android:layout_width="match_parent"
@@ -309,8 +279,8 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="AI GDT · R#0 · D:0 T:0"
-            android:textColor="#F59E0B"
+            android:text="WAITING FOR SUFFICIENT DATA"
+            android:textColor="#38BDF8"
             android:textSize="10sp"
             android:textStyle="bold" />
 

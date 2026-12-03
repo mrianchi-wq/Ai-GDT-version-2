@@ -13,7 +13,7 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6">
         <h1 className="text-xl font-bold text-white font-display">
           Performance &amp; Empirical Learning Calibration
         </h1>
@@ -24,7 +24,7 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div className="ai-gdt-surface rounded-2xl p-4">
           <div className="text-xs text-slate-400">Active Session Regime</div>
           <div className="text-base font-mono font-bold text-amber-300 mt-1">
             {observationState.activeRegime.replace(/_/g, ' ')}
@@ -34,7 +34,7 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div className="ai-gdt-surface rounded-2xl p-4">
           <div className="text-xs text-slate-400">Evaluated Sequential Steps</div>
           <div className="text-xl font-mono tabular-nums font-bold text-white mt-1">
             {learningState.totalEvaluatedRounds}
@@ -42,9 +42,14 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
           <div className="text-[11px] text-slate-400 mt-1">
             Rounds with active prior analytical signals
           </div>
+          <div className="text-[11px] text-slate-400 mt-2">
+            Master ensemble Brier: {learningState.compositeBrierScore != null
+              ? learningState.compositeBrierScore.toFixed(4)
+              : 'N/A'} · n={learningState.compositeBrierEvaluatedRounds ?? 0}
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div className="ai-gdt-surface rounded-2xl p-4">
           <div className="text-xs text-slate-400">Inter-Module Contradictions</div>
           <div className="text-xl font-mono tabular-nums font-bold text-white mt-1">
             {analysis.contradictions.length}
@@ -54,7 +59,7 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div className="ai-gdt-surface rounded-2xl p-4">
           <div className="text-xs text-slate-400">Flagged Statistical Anomalies</div>
           <div className="text-xl font-mono tabular-nums font-bold text-white mt-1">
             {observationState.flaggedAnomaliesCount}
@@ -65,15 +70,18 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="border-b border-slate-800/80 pb-3">
           <h2 className="text-base font-bold text-white font-display">
             01. Independent Module Empirical Calibration Matrix
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Tracks directional calls made prior to each round against the actual outcome recorded.
+            Scores each module's saved three-way allocation from before a round against its actual outcome.
           </p>
         </div>
+        <p className="text-[11px] text-slate-400">
+          Normalized multiclass allocation Brier score: 0 is perfect and 1 is worst; lower is better. Module and master-ensemble scores use the three-way allocations saved before each outcome. Insufficient modules and older rounds without saved allocations are excluded.
+        </p>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
@@ -88,7 +96,7 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
                   Contrary Outcomes
                 </th>
                 <th className="py-2.5 px-4 text-right font-medium">Empirical Alignment %</th>
-                <th className="py-2.5 pl-4 text-right font-medium">Brier Calibration Score</th>
+                <th className="py-2.5 pl-4 text-right font-medium">Brier Score (0 best)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 font-mono tabular-nums">
@@ -106,7 +114,12 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
                       : 'INSUFFICIENT DATA'}
                   </td>
                   <td className="py-2.5 pl-4 text-right text-slate-300">
-                    {m.brierScore !== null ? m.brierScore.toFixed(4) : 'N/A'}
+                    {m.brierScore !== null ? (
+                      <>
+                        <span>{m.brierScore.toFixed(4)}</span>
+                        <span className="block text-[10px] text-slate-500">n={m.brierEvaluatedRounds ?? 0}</span>
+                      </>
+                    ) : 'N/A'}
                   </td>
                 </tr>
               ))}
@@ -115,7 +128,7 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="border-b border-slate-800/80 pb-3">
           <h2 className="text-base font-bold text-white font-display">
             02. Sequential Signal vs. Actual Outcome Verification Log

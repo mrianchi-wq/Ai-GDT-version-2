@@ -1,0 +1,5 @@
+# Historical bearer credential from the legacy public seed database.
+# The authVersion 4 migration rotates every legacy user token; CI tests verify
+# old tokens are rejected and only SHA-256 digests are persisted.
+# Keep this exact fingerprint visible as a documented exception; do not add broad rules.
+ea41ee66d3e96dc134fa2d7e7938f1b9ddf7e364:data/gdt_database.json:generic-api-key:19

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Amber crest background -->
+    <path
+        android:fillColor="#78350F"
+        android:pathData="M12,2L20,6V12.5C20,17.2 16.6,21.1 12,22C7.4,21.1 4,17.2 4,12.5V6L12,2Z" />
+    <!-- Tiger twin-fang / claw emblem -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M7,8.5L9.5,17L11.2,11.5L12.8,11.5L14.5,17L17,8.5L14.8,9.8L12,7L9.2,9.8L7,8.5Z" />
+    <path
+        android:fillColor="#FEF3C7"
+        android:pathData="M9.5,13.2L10.8,16.4L11.8,13.2H9.5ZM12.2,13.2L13.2,16.4L14.5,13.2H12.2Z" />
+</vector>

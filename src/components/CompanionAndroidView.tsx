@@ -23,12 +23,14 @@ interface CompanionAndroidViewProps {
   session: SessionData;
   onRefreshSession: () => void;
   isBusy: boolean;
+  isOwner?: boolean;
 }
 
 export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
   session,
   onRefreshSession,
   isBusy,
+  isOwner = false,
 }) => {
   const [isObserving, setIsObserving] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -45,6 +47,27 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
   const [statusMessage, setStatusMessage] = useState<string>('Ready for observation');
   const [activeSubTab, setActiveSubTab] = useState<'CONSOLE' | 'LEARNING' | 'PERMISSIONS' | 'TEST_MODE' | 'OVERLAY_PREVIEW' | 'ANDROID_PROJECT'>('CONSOLE');
   const [manualNote, setManualNote] = useState('');
+
+  useEffect(() => {
+    if (!isOwner && (activeSubTab === 'PERMISSIONS' || activeSubTab === 'TEST_MODE' || activeSubTab === 'ANDROID_PROJECT')) {
+      setActiveSubTab('CONSOLE');
+    }
+  }, [isOwner, activeSubTab]);
+
+  const historicalCounts: Record<Outcome, number> = session.rounds.reduce(
+    (counts, round) => {
+      counts[round.result] += 1;
+      return counts;
+    },
+    { DRAGON: 0, TIGER: 0, TIE: 0 } as Record<Outcome, number>
+  );
+  const historicalLeader = (['DRAGON', 'TIGER', 'TIE'] as Outcome[]).reduce(
+    (best, outcome) => historicalCounts[outcome] > historicalCounts[best] ? outcome : best,
+    'DRAGON'
+  );
+  const historicalLeaderPct = session.rounds.length > 0
+    ? (historicalCounts[historicalLeader] / session.rounds.length) * 100
+    : 0;
 
   // Observation Timer
   useEffect(() => {
@@ -168,8 +191,8 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner & Header */}
-      <div className="rounded-2xl border-2 border-amber-500/40 bg-gradient-to-b from-[#0F172A] via-[#0B1120] to-[#070B14] p-5 sm:p-6 shadow-xl shadow-black/50">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+      <div className="ai-gdt-surface rounded-2xl border border-amber-500/35 p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-blue-600 to-amber-600 p-0.5 flex items-center justify-center shadow-md">
               <div className="h-full w-full bg-[#070B14] rounded-[10px] flex items-center justify-center">
@@ -177,26 +200,21 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
               </div>
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-amber-400">
-                  Android Native Module
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-blue-950/60 border border-blue-500/40 text-[10px] font-mono text-blue-300">
-                  API 26–34 (Kotlin/Compose)
-                </span>
-              </div>
+              <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-amber-300">
+                Android Companion
+              </span>
               <h1 className="text-xl sm:text-2xl font-bold text-white font-display mt-0.5">
-                AI GDT — NATIVE ANDROID OBSERVATION COMPANION
+                AI GDT Mobile Companion
               </h1>
             </div>
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-center">
             <span
-              className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-2 ${
+              className={`px-3 py-1.5 rounded-xl border text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-2 ${
                 isObserving
-                  ? 'bg-emerald-950/60 border-emerald-500 text-emerald-300 animate-pulse'
-                  : 'bg-slate-900 border-slate-700 text-slate-400'
+                  ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300'
+                  : 'bg-slate-900/75 border-white/15 text-slate-400'
               }`}
             >
               {isObserving ? <Eye className="w-3.5 h-3.5 text-emerald-400" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -210,10 +228,10 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSubTab('CONSOLE')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-display transition-colors ${
               activeSubTab === 'CONSOLE'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
+                ? 'bg-amber-500 text-slate-950'
+                : 'bg-slate-900/75 border border-white/10 text-slate-300 hover:text-white'
             }`}
           >
             Companion Console
@@ -221,58 +239,62 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSubTab('LEARNING')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-display transition-colors ${
               activeSubTab === 'LEARNING'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
+                ? 'bg-amber-500 text-slate-950'
+                : 'bg-slate-900/75 border border-white/10 text-slate-300 hover:text-white'
             }`}
           >
             Learning Mode (30m+)
           </button>
           <button
             type="button"
-            onClick={() => setActiveSubTab('PERMISSIONS')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
-              activeSubTab === 'PERMISSIONS'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
-            }`}
-          >
-            Permissions &amp; Privacy Setup
-          </button>
-          <button
-            type="button"
             onClick={() => setActiveSubTab('OVERLAY_PREVIEW')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-display transition-colors ${
               activeSubTab === 'OVERLAY_PREVIEW'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
+                ? 'bg-amber-500 text-slate-950'
+                : 'bg-slate-900/75 border border-white/10 text-slate-300 hover:text-white'
             }`}
           >
-            Movable Floating Overlay (~20%)
+            Floating Overlay Preview
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('TEST_MODE')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
-              activeSubTab === 'TEST_MODE'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
-            }`}
-          >
-            Optical OCR Test Mode
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('ANDROID_PROJECT')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold font-display transition-colors ${
-              activeSubTab === 'ANDROID_PROJECT'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white'
-            }`}
-          >
-            Native Android Source Code
-          </button>
+          {isOwner && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('PERMISSIONS')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-display transition-colors ${
+                  activeSubTab === 'PERMISSIONS'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'bg-slate-900/75 border border-white/10 text-slate-300 hover:text-white'
+                }`}
+              >
+                Permissions Audit
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('TEST_MODE')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-display transition-colors ${
+                  activeSubTab === 'TEST_MODE'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'bg-slate-900/75 border border-white/10 text-slate-300 hover:text-white'
+                }`}
+              >
+                Owner OCR Test Mode
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('ANDROID_PROJECT')}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold font-display transition-colors ${
+                  activeSubTab === 'ANDROID_PROJECT'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'bg-slate-900/75 border border-white/10 text-slate-300 hover:text-white'
+                }`}
+              >
+                Android Architecture
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -622,7 +644,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
 
             <div className="space-y-3 text-xs text-slate-300">
               <p className="leading-relaxed">
-                While <strong>Learning Mode</strong> is enabled, all directional Dragon, Tiger, and Tie suggestions are <strong>suppressed</strong> across both the main analytical interface and the native floating overlay.
+                While <strong>Learning Mode</strong> is enabled, Observation and standard analysis continue together. Verified outcomes are collected, and individual card ranks and suits are learned when the supported Yono screen profile is recognized. The strongest available model share remains visible with uncertainty labels.
               </p>
 
               <div className="p-3.5 rounded-xl border border-slate-800 bg-[#070B14] space-y-2 font-mono">
@@ -639,9 +661,9 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                   <span className="text-emerald-400 font-bold">{session.rounds.length} rounds</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Directional Suggestions:</span>
-                  <span className={learningModeActive ? 'text-amber-400 font-bold' : 'text-slate-400'}>
-                    {learningModeActive ? 'SUPPRESSED (SILENT OBSERVATION)' : 'NORMAL'}
+                  <span className="text-slate-400">Standard Learning:</span>
+                  <span className={learningModeActive ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
+                    {learningModeActive ? 'ACTIVE · OBSERVE + ANALYZE' : 'READY'}
                   </span>
                 </div>
               </div>
@@ -652,7 +674,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                     type="button"
                     onClick={() => {
                       setLearningModeActive(true);
-                      setStatusMessage('Learning Mode enabled. Suggestions suppressed for minimum 30 minutes.');
+                      setStatusMessage('Learning Mode enabled. Standard observation and analysis continue for at least 30 minutes.');
                     }}
                     className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 font-bold text-white text-xs font-display tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg"
                   >
@@ -663,7 +685,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                     type="button"
                     onClick={() => {
                       setLearningModeActive(false);
-                      setStatusMessage('Learning Mode disabled. Suggestions restored upon user control.');
+                      setStatusMessage('Learning Mode disabled. Standard analysis remains active.');
                     }}
                     className="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-slate-200 text-xs font-display tracking-wider uppercase flex items-center justify-center gap-2 border border-slate-700"
                   >
@@ -678,22 +700,22 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
             <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               <h2 className="text-sm font-bold text-white font-display uppercase tracking-wide">
-                Calibration Guarantees &amp; Safeguards
+                Learning &amp; Calibration Safeguards
               </h2>
             </div>
 
             <ul className="space-y-3 text-xs text-slate-300 leading-relaxed">
               <li className="flex items-start gap-2">
                 <span className="text-emerald-400 font-bold select-none">✓</span>
-                <span><strong>No directional bias:</strong> The companion collects optical or manual observations silently without pushing recommendations.</span>
+                <span><strong>Evidence-first learning:</strong> The companion records verified outcomes and supported card ranks/suits; incomplete card OCR is not saved as a verified card round.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-400 font-bold select-none">✓</span>
-                <span><strong>Strict 30-minute threshold:</strong> Ensures adequate empirical baseline before estimates can be restored.</span>
+                <span><strong>Standard learning scope:</strong> Studies historical outcomes and individual card ranks/suits without adding advanced sequence or combination learning.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-400 font-bold select-none">✓</span>
-                <span><strong>Restoration is user-controlled:</strong> Suggestions only resume after Learning Mode is turned OFF and explicitly authorized.</span>
+                <span><strong>Analysis stays visible:</strong> The strongest historical/model share remains visible during Learning Mode, but it is not a calibrated event probability.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-400 font-bold select-none">✓</span>
@@ -704,8 +726,8 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
         </div>
       )}
 
-      {/* Permissions & Privacy Setup Tab */}
-      {activeSubTab === 'PERMISSIONS' && (
+      {/* Permissions & Privacy Setup Tab (Master Owner Only) */}
+      {isOwner && activeSubTab === 'PERMISSIONS' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="rounded-2xl border border-slate-800 bg-[#0B1120] p-5 space-y-4">
             <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3">
@@ -891,20 +913,18 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                         </div>
                       </div>
 
-                      {/* Experimental Estimates (Suppressed During Learning Mode) */}
+                      {/* Existing compact estimate preview; no layout or styling changes. */}
                       <div className="p-2 rounded-lg bg-[#0B1120] border border-slate-800 text-[10px] font-mono">
                         <div className="text-[9px] font-bold text-amber-400 uppercase">
-                          {learningModeActive ? 'LEARNING MODE (30m)' : 'EXPERIMENTAL ESTIMATE'}
+                          {learningModeActive ? 'LEARNING ANALYSIS (30m)' : 'HISTORICAL LEADER'}
                         </div>
                         <div className="text-xs font-bold text-sky-300 mt-0.5">
-                          {learningModeActive
-                            ? 'Suggestions suppressed (Silent calibration)'
-                            : session.rounds.length < 5
+                          {session.rounds.length < 5
                             ? 'INSUFFICIENT DATA (< 5 rounds)'
-                            : 'D: 46% | T: 46% | Tie: 8% (Uncertain)'}
+                            : `${historicalLeader} · ${historicalLeaderPct.toFixed(1)}% HISTORICAL SHARE`}
                         </div>
                         <div className="text-[8px] text-slate-500 mt-0.5">
-                          Empirical signal only. Historical patterns cannot guarantee future outcomes.
+                          Historical share only; not a calibrated next-round probability.
                         </div>
                       </div>
 
@@ -1002,8 +1022,8 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
         </div>
       )}
 
-      {/* Optical OCR Test Mode Tab */}
-      {activeSubTab === 'TEST_MODE' && (
+      {/* Optical OCR Test Mode Tab (Master Owner Only) */}
+      {isOwner && activeSubTab === 'TEST_MODE' && (
         <div className="rounded-2xl border border-slate-800 bg-[#0B1120] p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
             <div className="flex items-center gap-2">
@@ -1087,8 +1107,8 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
         </div>
       )}
 
-      {/* Android Project Manifest & Architecture Tab */}
-      {activeSubTab === 'ANDROID_PROJECT' && (
+      {/* Android Project Manifest & Architecture Tab (Master Owner Only) */}
+      {isOwner && activeSubTab === 'ANDROID_PROJECT' && (
         <div className="rounded-2xl border border-slate-800 bg-[#0B1120] p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
             <div className="flex items-center gap-2">

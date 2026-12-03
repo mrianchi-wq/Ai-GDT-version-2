@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    package="com.aigdt.companion">
+>
 
     <!-- Explicit Android User Permissions for AI GDT Companion -->
     <!-- Network access to sync with AI GDT Statistical Data Engine -->
@@ -23,7 +23,8 @@
 
     <application
         android:name=".AiGdtApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

@@ -2,12 +2,14 @@ import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { gzipSync } from 'zlib';
 import { createServer as createViteServer } from 'vite';
 import dotenv from 'dotenv';
 import {
   AnalysisConfig,
   Outcome,
   SessionData,
+  SessionLearningModeConfig,
   SessionStatus,
   UserProfile,
 } from './src/engine/types';
@@ -23,14 +25,32 @@ import {
 
 dotenv.config();
 
-const PORT = 3000;
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+function resolveServerPort(): number {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg.startsWith('--port=')) {
+      const parsed = Number(arg.slice('--port='.length));
+      if (Number.isInteger(parsed) && parsed > 0) return parsed;
+    } else if (arg === '--port' && args[i + 1]) {
+      const parsed = Number(args[i + 1]);
+      if (Number.isInteger(parsed) && parsed > 0) return parsed;
+    }
+  }
+  const envPort = Number(process.env.PORT || 3000);
+  return Number.isInteger(envPort) && envPort > 0 ? envPort : 3000;
+}
+
+const PORT = resolveServerPort();
+const DATA_DIR = path.resolve(process.env.AI_GDT_DATA_DIR || path.join(process.cwd(), 'data'));
 const DB_FILE = path.join(DATA_DIR, 'gdt_database.json');
+
+const OWNER_EMAIL = (process.env.AI_GDT_OWNER_EMAIL || 'mrianchi@gmail.com').trim().toLowerCase();
+const SESSION_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const OWNER_EMAILS = new Set<string>(
   [
-    (process.env.AI_GDT_OWNER_EMAIL || '').toLowerCase(),
-    'mrianchi@gmail.com',
+    OWNER_EMAIL,
     '@rickyshan9612618895',
   ].filter(Boolean)
 );
@@ -50,6 +70,12 @@ const REVOKED_ADMIN_KEYS = new Set<string>([
 
 const ADMIN_KEY_FILE = path.join(DATA_DIR, '.admin_key');
 
+function hashAdminKey(key: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(key, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
 function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } {
   try {
     if (fs.existsSync(ADMIN_KEY_FILE)) {
@@ -63,10 +89,11 @@ function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } 
   }
 
   const envKey = process.env.AI_GDT_ADMIN_ACCESS_KEY?.trim();
-  if (envKey && !REVOKED_ADMIN_KEYS.has(envKey)) {
-    const hash = crypto.createHash('sha256').update(envKey).digest('hex');
+  if (envKey && envKey.length >= 16 && !REVOKED_ADMIN_KEYS.has(envKey)) {
+    const hash = hashAdminKey(envKey);
     try {
       fs.writeFileSync(ADMIN_KEY_FILE, hash, { mode: 0o600 });
+      fs.chmodSync(ADMIN_KEY_FILE, 0o600);
     } catch {
       // ignore
     }
@@ -74,6 +101,12 @@ function getOrInitializeAdminKey(): { keyHash: string; requiresSetup: boolean } 
   }
 
   return { keyHash: '', requiresSetup: true };
+}
+
+function constantTimeEquals(leftValue: string, rightValue: string): boolean {
+  const left = Buffer.from(leftValue, 'utf8');
+  const right = Buffer.from(rightValue, 'utf8');
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
 function verifyAdminKey(inputKey: string | undefined): {
@@ -87,29 +120,38 @@ function verifyAdminKey(inputKey: string | undefined): {
   if (REVOKED_ADMIN_KEYS.has(cleanKey)) {
     return { valid: false, reason: 'KEY_REVOKED' };
   }
-
   const { keyHash, requiresSetup } = getOrInitializeAdminKey();
-  if (requiresSetup) {
-    return { valid: false, reason: 'KEY_SETUP_REQUIRED' };
+  if (requiresSetup) return { valid: false, reason: 'KEY_SETUP_REQUIRED' };
+
+  const parts = keyHash.split('$');
+  if (parts[0] === 'scrypt' && parts[1] && parts[2]) {
+    const actualHash = crypto.scryptSync(cleanKey, parts[1], 64).toString('hex');
+    return constantTimeEquals(actualHash, parts[2])
+      ? { valid: true, reason: 'OK' }
+      : { valid: false, reason: 'KEY_INVALID' };
   }
 
-  const inputHash = crypto.createHash('sha256').update(cleanKey).digest('hex');
-  if (inputHash === keyHash) {
+  // Backward-compatible one-time migration from the previous SHA-256 format.
+  const legacyHash = crypto.createHash('sha256').update(cleanKey).digest('hex');
+  if (constantTimeEquals(legacyHash, keyHash)) {
+    fs.writeFileSync(ADMIN_KEY_FILE, hashAdminKey(cleanKey), { mode: 0o600 });
+    fs.chmodSync(ADMIN_KEY_FILE, 0o600);
     return { valid: true, reason: 'OK' };
   }
   return { valid: false, reason: 'KEY_INVALID' };
 }
 
 function rotateAdminKey(newKey: string): { success: boolean; error?: string } {
-  if (!newKey || typeof newKey !== 'string' || newKey.trim().length < 8) {
-    return { success: false, error: 'Administrator key must be at least 8 characters long.' };
+  if (!newKey || typeof newKey !== 'string' || newKey.trim().length < 16) {
+    return { success: false, error: 'Administrator key must be at least 16 characters long.' };
   }
   const cleanKey = newKey.trim();
   if (REVOKED_ADMIN_KEYS.has(cleanKey)) {
     return { success: false, error: 'This key has been permanently revoked and cannot be reused.' };
   }
-  const hash = crypto.createHash('sha256').update(cleanKey).digest('hex');
+  const hash = hashAdminKey(cleanKey);
   fs.writeFileSync(ADMIN_KEY_FILE, hash, { mode: 0o600 });
+  fs.chmodSync(ADMIN_KEY_FILE, 0o600);
   return { success: true };
 }
 
@@ -130,12 +172,12 @@ function createDownloadTicket(userId: string): string {
   return ticketId;
 }
 
-function consumeDownloadTicket(ticketId: string): boolean {
+function consumeDownloadTicket(ticketId: string, userId: string): boolean {
   if (!ticketId) return false;
   const ticket = activeDownloadTickets.get(ticketId);
   if (!ticket) return false;
   activeDownloadTickets.delete(ticketId);
-  return ticket.expiresAt > Date.now();
+  return ticket.expiresAt > Date.now() && ticket.userId === userId;
 }
 
 interface AuditLogEntry {
@@ -147,11 +189,21 @@ interface AuditLogEntry {
   details: string;
 }
 
+type StoredUser = UserProfile & {
+  passwordHash?: string;
+  // Only a SHA-256 digest of the high-entropy bearer token is persisted.
+  sessionTokenHash?: string;
+  // Accepted only while migrating legacy database records.
+  sessionToken?: string;
+  sessionTokenIssuedAt?: number;
+};
+
 interface DatabaseSchema {
-  users: Record<string, UserProfile & { passwordHash?: string; sessionToken?: string }>;
+  users: Record<string, StoredUser>;
   sessions: Record<string, SessionData>;
   globalBaselineConfig: AnalysisConfig;
   auditLogs: AuditLogEntry[];
+  authVersion?: number;
 }
 
 function createSeedSession(userId: string): SessionData {
@@ -197,6 +249,28 @@ function createSeedSession(userId: string): SessionData {
   return session;
 }
 
+function createSessionToken(role: 'owner' | 'analyst'): string {
+  return `tok-${role}-${crypto.randomBytes(32).toString('hex')}`;
+}
+
+function hashSessionToken(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
+function issueSessionToken(user: StoredUser, role: 'owner' | 'analyst'): string {
+  const token = createSessionToken(role);
+  user.sessionTokenHash = hashSessionToken(token);
+  delete user.sessionToken;
+  user.sessionTokenIssuedAt = Date.now();
+  return token;
+}
+
+function revokeSessionToken(user: StoredUser): void {
+  delete user.sessionTokenHash;
+  delete user.sessionToken;
+  delete user.sessionTokenIssuedAt;
+}
+
 function loadDatabase(): DatabaseSchema {
   try {
     if (!fs.existsSync(DATA_DIR)) {
@@ -206,6 +280,29 @@ function loadDatabase(): DatabaseSchema {
       const raw = fs.readFileSync(DB_FILE, 'utf-8');
       const parsed = JSON.parse(raw) as DatabaseSchema;
       if (parsed && parsed.users && parsed.sessions) {
+        // One-time credential rotation for the public-repository seed database.
+        // This invalidates any session tokens that may have been committed before
+        // the repository was hardened, then persists the new random tokens.
+        if (parsed.authVersion !== 4) {
+          // Rotate all legacy bearer tokens and persist only their SHA-256 digests.
+          for (const user of Object.values(parsed.users)) {
+            issueSessionToken(user, user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
+          }
+          parsed.authVersion = 4;
+          saveDatabase(parsed);
+        } else {
+          let changed = false;
+          for (const user of Object.values(parsed.users)) {
+            if (!user.sessionTokenHash || !Number.isFinite(user.sessionTokenIssuedAt)) {
+              issueSessionToken(user, user.role === 'OWNER_ADMIN' ? 'owner' : 'analyst');
+              changed = true;
+            } else if (user.sessionToken) {
+              delete user.sessionToken;
+              changed = true;
+            }
+          }
+          if (changed) saveDatabase(parsed);
+        }
         return parsed;
       }
     }
@@ -220,6 +317,7 @@ function loadDatabase(): DatabaseSchema {
   const seedSession = createSeedSession(defaultUserId);
 
   const initialDb: DatabaseSchema = {
+    authVersion: 4,
     users: {
       [defaultUserId]: {
         id: defaultUserId,
@@ -228,7 +326,8 @@ function loadDatabase(): DatabaseSchema {
         role: 'PUBLIC_ANALYST',
         createdAt: now,
         lastActiveAt: now,
-        sessionToken: 'tok-public-analyst-default',
+        sessionTokenHash: '',
+        sessionTokenIssuedAt: Date.now(),
       },
       [ownerUserId]: {
         id: ownerUserId,
@@ -237,7 +336,8 @@ function loadDatabase(): DatabaseSchema {
         role: 'OWNER_ADMIN',
         createdAt: now,
         lastActiveAt: now,
-        sessionToken: 'tok-owner-admin-verified',
+        sessionTokenHash: '',
+        sessionTokenIssuedAt: Date.now(),
       },
     },
     sessions: {
@@ -256,6 +356,8 @@ function loadDatabase(): DatabaseSchema {
     ],
   };
 
+  issueSessionToken(initialDb.users[defaultUserId], 'analyst');
+  issueSessionToken(initialDb.users[ownerUserId], 'owner');
   saveDatabase(initialDb);
   return initialDb;
 }
@@ -289,62 +391,130 @@ function recordAudit(user: UserProfile, action: string, details: string) {
   }
 }
 
-function resolveUserFromRequest(req: Request): UserProfile {
+function getAuthenticatedUserFromRequest(
+  req: Request
+): StoredUser | null {
   const authHeader = req.headers.authorization;
-  const userIdHeader = req.headers['x-gdt-user-id'] as string | undefined;
-
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim();
-    const matched = Object.values(db.users).find((u) => u.sessionToken === token);
-    if (matched) {
-      matched.lastActiveAt = new Date().toISOString();
-      return {
-        id: matched.id,
-        email: matched.email,
-        displayName: matched.displayName,
-        role: matched.role,
-        createdAt: matched.createdAt,
-        lastActiveAt: matched.lastActiveAt,
-      };
-    }
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+  const tokenHash = hashSessionToken(token);
+  const matched = Object.values(db.users).find((user) =>
+    typeof user.sessionTokenHash === 'string' &&
+    constantTimeEquals(user.sessionTokenHash, tokenHash)
+  );
+  if (!matched) return null;
+  const issuedAt = matched.sessionTokenIssuedAt;
+  if (!Number.isFinite(issuedAt) || Date.now() - (issuedAt as number) >= SESSION_TOKEN_TTL_MS) {
+    revokeSessionToken(matched);
+    saveDatabase(db);
+    return null;
   }
+  return matched;
+}
 
-  if (userIdHeader && db.users[userIdHeader]) {
-    const u = db.users[userIdHeader];
-    if (u.role === 'OWNER_ADMIN') {
-      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-      if (token !== u.sessionToken) {
-        const fallback = db.users['usr-public-analyst-01'];
-        return {
-          id: fallback.id,
-          email: fallback.email,
-          displayName: fallback.displayName,
-          role: 'PUBLIC_ANALYST',
-          createdAt: fallback.createdAt,
-          lastActiveAt: fallback.lastActiveAt,
-        };
-      }
-    }
-    return {
-      id: u.id,
-      email: u.email,
-      displayName: u.displayName,
-      role: u.role,
-      createdAt: u.createdAt,
-      lastActiveAt: u.lastActiveAt,
-    };
-  }
-
-  const def = db.users['usr-public-analyst-01'];
+function toPublicUser(user: UserProfile): UserProfile {
   return {
-    id: def.id,
-    email: def.email,
-    displayName: def.displayName,
-    role: def.role,
-    createdAt: def.createdAt,
-    lastActiveAt: def.lastActiveAt,
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    role: user.role,
+    createdAt: user.createdAt,
+    lastActiveAt: user.lastActiveAt,
   };
 }
+
+function createGuestSession(): { user: UserProfile; token: string } {
+  const now = new Date().toISOString();
+  const id = `usr-guest-${crypto.randomBytes(12).toString('hex')}`;
+  const token = createSessionToken('analyst');
+  const guest: StoredUser = {
+    id,
+    email: `guest-${id}@aigdt.local`,
+    displayName: 'Guest Analyst',
+    role: 'PUBLIC_ANALYST',
+    createdAt: now,
+    lastActiveAt: now,
+    sessionTokenHash: hashSessionToken(token),
+    sessionTokenIssuedAt: Date.now(),
+  };
+  db.users[id] = guest;
+  recordAudit(guest, 'GUEST_SESSION_CREATED', 'Isolated guest workspace created.');
+  saveDatabase(db);
+  return { user: toPublicUser(guest), token };
+}
+
+function resolveUserFromRequest(req: Request): UserProfile {
+  const matched = getAuthenticatedUserFromRequest(req);
+  if (matched) {
+    matched.lastActiveAt = new Date().toISOString();
+    return toPublicUser(matched);
+  }
+
+  // Never trust a caller-supplied user ID as authentication.
+  const fallback = db.users['usr-public-analyst-01'];
+  return toPublicUser(fallback);
+}
+
+function getAuthorizedSession(
+  req: Request,
+  res: Response,
+  sessionId: string
+): SessionData | null {
+  const session = db.sessions[sessionId];
+  const user = resolveUserFromRequest(req);
+  if (!session || (user.role !== 'OWNER_ADMIN' && session.userId !== user.id)) {
+    res.status(404).json({
+      error: 'SESSION_NOT_FOUND',
+      message: `Session ${sessionId} not found.`,
+    });
+    return null;
+  }
+  return session;
+}
+
+function createRateLimiter(maxAttempts: number, windowMs: number) {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    let bucket = buckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      buckets.set(key, bucket);
+    }
+    if (bucket.count >= maxAttempts) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
+      res.status(429).json({
+        error: 'RATE_LIMITED',
+        message: 'Too many authentication attempts. Please wait before trying again.',
+      });
+      return;
+    }
+    bucket.count += 1;
+    if (buckets.size > 5000) {
+      for (const [bucketKey, value] of buckets) {
+        if (value.resetAt <= now) buckets.delete(bucketKey);
+      }
+    }
+    next();
+  };
+}
+
+function requireAuthenticatedSession(req: Request, res: Response, next: NextFunction) {
+  const user = getAuthenticatedUserFromRequest(req);
+  if (!user) {
+    res.status(401).json({
+      error: 'AUTHENTICATION_REQUIRED',
+      message: 'A valid session is required. Reload the app to start a private guest workspace.',
+    });
+    return;
+  }
+  next();
+}
+
+const authLoginRateLimit = createRateLimiter(20, 15 * 60 * 1000);
+const ownerSetupRateLimit = createRateLimiter(5, 15 * 60 * 1000);
 
 function requireOwnerAdmin(req: Request, res: Response, next: NextFunction) {
   const user = resolveUserFromRequest(req);
@@ -361,7 +531,20 @@ function requireOwnerAdmin(req: Request, res: Response, next: NextFunction) {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '5mb' }));
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '5mb', strict: true }));
+
+  // Apply defensive response headers to API responses, including authentication
+  // responses that contain bearer credentials. Never allow shared-cache storage.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('Cache-Control', 'no-store, private, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -374,15 +557,21 @@ async function startServer() {
   });
 
   app.get('/api/auth/me', (req, res) => {
-    const user = resolveUserFromRequest(req);
-    const fullRecord = db.users[user.id];
-    res.json({
-      user,
-      token: fullRecord?.sessionToken || 'tok-public-analyst-default',
-    });
+    const authenticated = getAuthenticatedUserFromRequest(req);
+    if (authenticated) {
+      authenticated.lastActiveAt = new Date().toISOString();
+      saveDatabase(db);
+      // Do not echo bearer credentials back to authenticated clients.
+      res.json({ user: toPublicUser(authenticated) });
+      return;
+    }
+
+    // Each new browser/device receives a distinct guest identity and isolated
+    // session token; there is no shared public analyst workspace.
+    res.json(createGuestSession());
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', authLoginRateLimit, (req, res) => {
     const { email, displayName, adminAccessKey } = req.body as {
       email?: string;
       displayName?: string;
@@ -432,6 +621,8 @@ async function startServer() {
       }
 
       const ownerUser = db.users['usr-owner-admin-01'];
+      // Rotate on every successful owner login so earlier sessions are revoked.
+      const ownerSessionToken = issueSessionToken(ownerUser, 'owner');
       ownerUser.lastActiveAt = new Date().toISOString();
       if (displayName && displayName.trim()) {
         ownerUser.displayName = displayName.trim();
@@ -448,73 +639,81 @@ async function startServer() {
           createdAt: ownerUser.createdAt,
           lastActiveAt: ownerUser.lastActiveAt,
         },
-        token: ownerUser.sessionToken,
+        token: ownerSessionToken,
       });
       return;
     }
 
-    let existing = Object.values(db.users).find(
+    const existing = Object.values(db.users).find(
       (u) => u.email.toLowerCase() === cleanEmail && u.role === 'PUBLIC_ANALYST'
     );
+    const currentUser = getAuthenticatedUserFromRequest(req);
 
-    const now = new Date().toISOString();
-    if (!existing) {
-      const newId = `usr-${Date.now().toString(36)}`;
-      const newToken = `tok-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-      existing = {
-        id: newId,
-        email: cleanEmail,
-        displayName: displayName?.trim() || cleanEmail.split('@')[0],
-        role: 'PUBLIC_ANALYST',
-        createdAt: now,
-        lastActiveAt: now,
-        sessionToken: newToken,
-      };
-      db.users[newId] = existing;
-
-      const userSeed = createSeedSession(newId);
-      userSeed.sessionId = `GDT-${Math.floor(1000 + Math.random() * 9000)}`;
-      userSeed.rounds = userSeed.rounds.map((r) => ({ ...r, sessionId: userSeed.sessionId }));
-      db.sessions[userSeed.sessionId] = userSeed;
-    } else {
-      existing.lastActiveAt = now;
-      if (displayName && displayName.trim()) {
-        existing.displayName = displayName.trim();
-      }
+    if (existing && currentUser?.id !== existing.id) {
+      res.status(409).json({
+        error: 'ACCOUNT_RECOVERY_UNAVAILABLE',
+        message: 'This email already has an analyst profile. Account recovery requires verified sign-in and is not enabled yet.',
+      });
+      return;
     }
 
-    recordAudit(existing, 'ANALYST_LOGIN', `Analyst session active for ${existing.email}`);
+    const now = new Date().toISOString();
+    const analystUser: StoredUser = existing
+      ? { ...existing }
+      : {
+          id: `usr-${crypto.randomBytes(12).toString('hex')}`,
+          email: cleanEmail,
+          displayName: displayName?.trim() || cleanEmail.split('@')[0],
+          role: 'PUBLIC_ANALYST',
+          createdAt: now,
+          lastActiveAt: now,
+        };
+    const analystSessionToken = issueSessionToken(analystUser, 'analyst');
+
+    analystUser.lastActiveAt = now;
+    if (displayName && displayName.trim()) {
+      analystUser.displayName = displayName.trim();
+    }
+    db.users[analystUser.id] = analystUser;
+
+    // New analyst accounts start with an empty private session, never synthetic
+    // calibration rounds that could be mistaken for real user observations.
+    if (!existing) {
+      const sessionId = `GDT-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+      const newSession: SessionData = {
+        sessionId,
+        userId: analystUser.id,
+        name: 'Primary Analytical Session',
+        createdAt: now,
+        updatedAt: now,
+        status: 'ACTIVE',
+        rounds: [],
+        analysisConfig: { ...DEFAULT_ANALYSIS_CONFIG },
+        observationState: createInitialObservationState(),
+        learningState: createInitialLearningState(),
+      };
+      db.sessions[sessionId] = newSession;
+    }
+
+    recordAudit(analystUser, existing ? 'ANALYST_PROFILE_UPDATED' : 'ANALYST_ACCOUNT_CREATED',
+      existing ? 'Analyst profile updated within its authenticated session.' : 'New analyst account created.');
     saveDatabase(db);
 
     res.json({
-      user: {
-        id: existing.id,
-        email: existing.email,
-        displayName: existing.displayName,
-        role: existing.role,
-        createdAt: existing.createdAt,
-        lastActiveAt: existing.lastActiveAt,
-      },
-      token: existing.sessionToken,
+      user: toPublicUser(analystUser),
+      token: analystSessionToken,
     });
   });
 
-  app.post('/api/auth/logout-admin', (req, res) => {
-    const pub = db.users['usr-public-analyst-01'];
+  app.post('/api/auth/logout-admin', requireAuthenticatedSession, (req, res) => {
     const current = resolveUserFromRequest(req);
-    recordAudit(current, 'ROLE_DOWNGRADE', 'Exited Owner/Admin mode back to Public Analyst.');
+    if (current.role === 'OWNER_ADMIN') {
+      const ownerRecord = db.users[current.id];
+      if (ownerRecord) revokeSessionToken(ownerRecord);
+    }
+    recordAudit(current, 'ROLE_DOWNGRADE', 'Exited Owner/Admin mode into a fresh isolated guest workspace; prior owner session revoked.');
     saveDatabase(db);
-    res.json({
-      user: {
-        id: pub.id,
-        email: pub.email,
-        displayName: pub.displayName,
-        role: pub.role,
-        createdAt: pub.createdAt,
-        lastActiveAt: pub.lastActiveAt,
-      },
-      token: pub.sessionToken,
-    });
+    res.json(createGuestSession());
   });
 
   app.get('/api/auth/admin-key-status', (_req, res) => {
@@ -525,18 +724,27 @@ async function startServer() {
     });
   });
 
-  app.post('/api/auth/setup-admin-key', (req, res) => {
-    const { email, newAdminKey } = req.body as { email?: string; newAdminKey?: string };
+  app.post('/api/auth/setup-admin-key', ownerSetupRateLimit, (req, res) => {
+    const { email, newAdminKey, setupToken } = req.body as {
+      email?: string;
+      newAdminKey?: string;
+      setupToken?: string;
+    };
     const cleanEmail = email?.trim().toLowerCase() || '';
     const isOwner = isAuthorizedOwnerEmail(cleanEmail);
     const { requiresSetup } = getOrInitializeAdminKey();
     const currentUser = resolveUserFromRequest(req);
     const isAlreadyOwner = currentUser.role === 'OWNER_ADMIN';
+    const configuredSetupToken = process.env.AI_GDT_ADMIN_SETUP_TOKEN?.trim() || '';
+    const hasValidBootstrapToken =
+      configuredSetupToken.length >= 32 &&
+      typeof setupToken === 'string' &&
+      constantTimeEquals(setupToken, configuredSetupToken);
 
-    if (!isAlreadyOwner && (!isOwner || !requiresSetup)) {
+    if (!isAlreadyOwner && (!isOwner || !requiresSetup || !hasValidBootstrapToken)) {
       res.status(403).json({
         error: 'ACCESS_DENIED',
-        message: 'Only the authorized owner can establish or rotate the administrator access key.',
+        message: 'First-time Owner/Admin setup requires the authorized owner email and the one-time deployment bootstrap token.',
       });
       return;
     }
@@ -548,8 +756,7 @@ async function startServer() {
     }
 
     const ownerUser = db.users['usr-owner-admin-01'];
-    const newSessionToken = `tok-owner-${crypto.randomBytes(16).toString('hex')}`;
-    ownerUser.sessionToken = newSessionToken;
+    const newSessionToken = issueSessionToken(ownerUser, 'owner');
     ownerUser.lastActiveAt = new Date().toISOString();
     recordAudit(ownerUser, 'ADMIN_KEY_ROTATED', 'Administrator key rotated. Old key disabled permanently.');
     saveDatabase(db);
@@ -569,10 +776,12 @@ async function startServer() {
     });
   });
 
+  app.use('/api', requireAuthenticatedSession);
+
   app.get('/api/sessions', (req, res) => {
     const user = resolveUserFromRequest(req);
     const allSessions = Object.values(db.sessions)
-      .filter((s) => s.userId === user.id || user.role === 'OWNER_ADMIN' || s.userId === 'usr-public-analyst-01')
+      .filter((s) => user.role === 'OWNER_ADMIN' || s.userId === user.id)
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 
     res.json({
@@ -584,13 +793,12 @@ async function startServer() {
     const user = resolveUserFromRequest(req);
     const { name } = req.body as { name?: string };
     const now = new Date().toISOString();
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const sessionId = `GDT-SES-${randomNum}`;
+    const sessionId = `GDT-SES-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
 
     const newSession: SessionData = {
       sessionId,
       userId: user.id,
-      name: name?.trim() || `Analytical Session #${randomNum}`,
+      name: name?.trim() || `Analytical Session ${sessionId.slice(-6)}`,
       createdAt: now,
       updatedAt: now,
       status: 'ACTIVE',
@@ -611,12 +819,8 @@ async function startServer() {
   });
 
   app.get('/api/sessions/:sessionId', (req, res) => {
-    const { sessionId } = req.params;
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, req.params.sessionId);
+    if (!session) return;
     res.json({
       session,
       analysis: analyzeSession(session),
@@ -625,19 +829,18 @@ async function startServer() {
 
   app.post('/api/sessions/:sessionId/rounds', (req, res) => {
     const { sessionId } = req.params;
-    const { result, timestamp, source, recognitionStatus, confidenceScore } = req.body as {
+    const { result, timestamp, source, recognitionStatus, confidenceScore, dragonCard, tigerCard } = req.body as {
       result?: Outcome;
       timestamp?: string;
       source?: 'OBSERVED' | 'MANUAL';
       recognitionStatus?: 'CONFIRMED' | 'INSUFFICIENT_DATA' | 'MANUAL_ENTRY';
       confidenceScore?: number;
+      dragonCard?: string;
+      tigerCard?: string;
     };
 
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, sessionId);
+    if (!session) return;
 
     if (session.status === 'PAUSED') {
       res.status(400).json({
@@ -655,10 +858,17 @@ async function startServer() {
       return;
     }
 
+    const cleanCard = (val: unknown): string | undefined =>
+      typeof val === 'string' && val.trim().length > 0 && val.trim().length <= 8
+        ? val.trim()
+        : undefined;
+
     const updatedSession = evaluateAndAppendRound(session, result, timestamp, {
       source: source || 'MANUAL',
       recognitionStatus: recognitionStatus || 'MANUAL_ENTRY',
       confidenceScore: typeof confidenceScore === 'number' ? confidenceScore : undefined,
+      dragonCard: cleanCard(dragonCard),
+      tigerCard: cleanCard(tigerCard),
     });
     updatedSession.status = 'ACTIVE';
     db.sessions[sessionId] = updatedSession;
@@ -673,11 +883,8 @@ async function startServer() {
   app.post('/api/sessions/:sessionId/undo', (req, res) => {
     const user = resolveUserFromRequest(req);
     const { sessionId } = req.params;
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, sessionId);
+    if (!session) return;
 
     if (session.rounds.length === 0) {
       res.status(400).json({
@@ -716,11 +923,8 @@ async function startServer() {
   app.post('/api/sessions/:sessionId/clear', (req, res) => {
     const user = resolveUserFromRequest(req);
     const { sessionId } = req.params;
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, sessionId);
+    if (!session) return;
 
     const now = new Date().toISOString();
     const updatedSession: SessionData = {
@@ -744,18 +948,63 @@ async function startServer() {
   app.patch('/api/sessions/:sessionId', (req, res) => {
     const user = resolveUserFromRequest(req);
     const { sessionId } = req.params;
-    const session = db.sessions[sessionId];
-    if (!session) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const session = getAuthorizedSession(req, res, sessionId);
+    if (!session) return;
 
-    const { status, name, analysisConfig, analystNotes } = req.body as {
+    const { status, name, analysisConfig, analystNotes, learningModeConfig } = req.body as {
       status?: SessionStatus;
       name?: string;
       analysisConfig?: Partial<AnalysisConfig>;
       analystNotes?: string;
+      learningModeConfig?: Partial<SessionLearningModeConfig>;
     };
+
+    const existingLearning = session.learningModeConfig || {
+      isEnabled: false,
+      minimumDurationMinutes: 30,
+      suppressSuggestions: false,
+      roundsCollectedDuringLearning: 0,
+      totalElapsedSeconds: 0,
+    };
+
+    let nextLearningModeConfig = existingLearning;
+    if (learningModeConfig && typeof learningModeConfig === 'object') {
+      const nextEnabled =
+        typeof learningModeConfig.isEnabled === 'boolean'
+          ? learningModeConfig.isEnabled
+          : existingLearning.isEnabled;
+      const nextMinMinutes =
+        typeof learningModeConfig.minimumDurationMinutes === 'number' &&
+        Number.isFinite(learningModeConfig.minimumDurationMinutes)
+          ? Math.max(30, Math.round(learningModeConfig.minimumDurationMinutes))
+          : Math.max(30, existingLearning.minimumDurationMinutes || 30);
+      const nextRoundsCollected =
+        typeof learningModeConfig.roundsCollectedDuringLearning === 'number' &&
+        Number.isFinite(learningModeConfig.roundsCollectedDuringLearning)
+          ? Math.max(0, Math.round(learningModeConfig.roundsCollectedDuringLearning))
+          : existingLearning.roundsCollectedDuringLearning;
+      const nextElapsedSeconds =
+        typeof learningModeConfig.totalElapsedSeconds === 'number' &&
+        Number.isFinite(learningModeConfig.totalElapsedSeconds)
+          ? Math.max(0, Math.round(learningModeConfig.totalElapsedSeconds))
+          : existingLearning.totalElapsedSeconds;
+
+      nextLearningModeConfig = {
+        ...existingLearning,
+        isEnabled: nextEnabled,
+        startedAt:
+          typeof learningModeConfig.startedAt === 'string'
+            ? learningModeConfig.startedAt
+            : existingLearning.startedAt,
+        minimumDurationMinutes: nextMinMinutes,
+        suppressSuggestions:
+          typeof learningModeConfig.suppressSuggestions === 'boolean'
+            ? learningModeConfig.suppressSuggestions
+            : existingLearning.suppressSuggestions,
+        roundsCollectedDuringLearning: nextRoundsCollected,
+        totalElapsedSeconds: nextElapsedSeconds,
+      };
+    }
 
     const now = new Date().toISOString();
     const updated: SessionData = {
@@ -771,6 +1020,7 @@ async function startServer() {
         analystNotes:
           typeof analystNotes === 'string' ? analystNotes : session.observationState.analystNotes,
       },
+      learningModeConfig: nextLearningModeConfig,
     };
 
     db.sessions[sessionId] = updated;
@@ -786,24 +1036,34 @@ async function startServer() {
   app.delete('/api/sessions/:sessionId', (req, res) => {
     const user = resolveUserFromRequest(req);
     const { sessionId } = req.params;
-    if (!db.sessions[sessionId]) {
-      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
-      return;
-    }
+    const ownedSession = getAuthorizedSession(req, res, sessionId);
+    if (!ownedSession) return;
 
     delete db.sessions[sessionId];
     recordAudit(user, 'SESSION_DELETED', `Deleted session ${sessionId}`);
 
-    if (Object.keys(db.sessions).length === 0) {
-      const fresh = createSeedSession(user.id);
-      fresh.rounds = [];
-      fresh.learningState = createInitialLearningState();
-      fresh.observationState = createInitialObservationState();
-      db.sessions[fresh.sessionId] = fresh;
+    if (Object.keys(db.sessions).filter((id) => db.sessions[id].userId === user.id).length === 0) {
+      const now = new Date().toISOString();
+      const freshId = `GDT-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+      db.sessions[freshId] = {
+        sessionId: freshId,
+        userId: user.id,
+        name: 'Primary Analytical Session',
+        createdAt: now,
+        updatedAt: now,
+        status: 'ACTIVE',
+        rounds: [],
+        analysisConfig: { ...db.globalBaselineConfig },
+        observationState: createInitialObservationState(),
+        learningState: createInitialLearningState(),
+      };
     }
 
     saveDatabase(db);
-    res.json({ deletedId: sessionId, sessions: Object.values(db.sessions) });
+    res.json({
+      deletedId: sessionId,
+      sessions: Object.values(db.sessions).filter((session) => user.role === 'OWNER_ADMIN' || session.userId === user.id),
+    });
   });
 
   app.post('/api/sessions/import', (req, res) => {
@@ -835,17 +1095,21 @@ async function startServer() {
 
     const now = new Date().toISOString();
     let session: SessionData;
+    let targetSession: SessionData | null = null;
+    if (mode !== 'NEW_SESSION' && targetSessionId && db.sessions[targetSessionId]) {
+      targetSession = getAuthorizedSession(req, res, targetSessionId);
+      if (!targetSession) return;
+    }
 
-    if (mode === 'NEW_SESSION' || !targetSessionId || !db.sessions[targetSessionId]) {
-      const randomNum = Math.floor(1000 + Math.random() * 9000);
-      const newId = `GDT-IMP-${randomNum}`;
+    if (mode === 'NEW_SESSION' || !targetSessionId || !targetSession) {
+      const newId = `GDT-IMP-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
       session = {
         sessionId: newId,
         userId: user.id,
         name:
           customSessionName?.trim() ||
           validation.sessionName ||
-          `Imported Dataset #${randomNum}`,
+          `Imported Dataset ${newId.slice(-6)}`,
         createdAt: now,
         updatedAt: now,
         status: 'ACTIVE',
@@ -855,7 +1119,7 @@ async function startServer() {
         learningState: createInitialLearningState(),
       };
     } else {
-      session = { ...db.sessions[targetSessionId] };
+      session = { ...targetSession };
       if (mode === 'REPLACE') {
         session.rounds = [];
         session.learningState = createInitialLearningState();
@@ -897,6 +1161,19 @@ async function startServer() {
       lastActiveAt: u.lastActiveAt,
     }));
 
+    const sessionsSummary = [...sessions]
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+      .map((s) => ({
+        sessionId: s.sessionId,
+        name: s.name,
+        userId: s.userId,
+        status: s.status,
+        roundCount: s.rounds.length,
+        observedCount: s.rounds.filter((r) => r.source === 'OBSERVED').length,
+        manualCount: s.rounds.filter((r) => r.source !== 'OBSERVED').length,
+        updatedAt: s.updatedAt,
+      }));
+
     res.json({
       systemMetrics: {
         totalUsers: users.length,
@@ -907,21 +1184,53 @@ async function startServer() {
       },
       globalBaselineConfig: db.globalBaselineConfig,
       users,
+      sessionsSummary,
+      backupSummary: {
+        snapshotFormat: 'gzip-json (credentials excluded)',
+        totalSessions: sessions.length,
+        totalRounds: totalRoundsAcrossAll,
+        totalProfiles: users.length,
+      },
       auditLogs: db.auditLogs.slice(0, 60),
     });
   });
 
   app.patch('/api/admin/global-config', requireOwnerAdmin, (req, res) => {
     const user = resolveUserFromRequest(req);
-    const updates = req.body as Partial<AnalysisConfig>;
+    const body = req.body as Partial<AnalysisConfig>;
+    const sanitized: Partial<AnalysisConfig> = {};
+
+    if (body.significanceAlpha === 0.01 || body.significanceAlpha === 0.05 || body.significanceAlpha === 0.1) {
+      sanitized.significanceAlpha = body.significanceAlpha;
+    }
+    if (typeof body.minSampleThreshold === 'number' && Number.isFinite(body.minSampleThreshold)) {
+      sanitized.minSampleThreshold = Math.min(50, Math.max(1, Math.round(body.minSampleThreshold)));
+    }
+    if (typeof body.simulationHorizon === 'number' && Number.isFinite(body.simulationHorizon)) {
+      sanitized.simulationHorizon = Math.min(50, Math.max(1, Math.round(body.simulationHorizon)));
+    }
+    if (
+      body.baselineModel === 'STANDARD_8_DECK' ||
+      body.baselineModel === 'LAPLACE_PRIOR' ||
+      body.baselineModel === 'UNIFORM_EMPIRICAL'
+    ) {
+      sanitized.baselineModel = body.baselineModel;
+    }
+    if (typeof body.enableContradictionAudit === 'boolean') {
+      sanitized.enableContradictionAudit = body.enableContradictionAudit;
+    }
+    if (typeof body.enableAdaptiveLearning === 'boolean') {
+      sanitized.enableAdaptiveLearning = body.enableAdaptiveLearning;
+    }
+
     db.globalBaselineConfig = {
       ...db.globalBaselineConfig,
-      ...updates,
+      ...sanitized,
     };
     recordAudit(
       user,
       'ADMIN_GLOBAL_CONFIG_UPDATED',
-      `Updated global engine baseline config (alpha=${db.globalBaselineConfig.significanceAlpha})`
+      `Updated global engine config (alpha=${db.globalBaselineConfig.significanceAlpha}, horizon=${db.globalBaselineConfig.simulationHorizon}, baseline=${db.globalBaselineConfig.baselineModel})`
     );
     saveDatabase(db);
     res.json({ globalBaselineConfig: db.globalBaselineConfig });
@@ -945,6 +1254,44 @@ async function startServer() {
     });
   });
 
+  app.post('/api/admin/sessions/:sessionId/clear', requireOwnerAdmin, (req, res) => {
+    const user = resolveUserFromRequest(req);
+    const { sessionId } = req.params;
+    const target = db.sessions[sessionId];
+    if (!target) {
+      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
+      return;
+    }
+    const now = new Date().toISOString();
+    db.sessions[sessionId] = {
+      ...target,
+      updatedAt: now,
+      rounds: [],
+      learningState: createInitialLearningState(),
+      observationState: createInitialObservationState(),
+    };
+    recordAudit(user, 'ADMIN_SESSION_CLEARED', `Master Owner cleared all rounds in ${sessionId}`);
+    saveDatabase(db);
+    res.json({ clearedSessionId: sessionId });
+  });
+
+  app.delete('/api/admin/sessions/:sessionId', requireOwnerAdmin, (req, res) => {
+    const user = resolveUserFromRequest(req);
+    const { sessionId } = req.params;
+    if (!db.sessions[sessionId]) {
+      res.status(404).json({ error: 'SESSION_NOT_FOUND', message: `Session ${sessionId} not found.` });
+      return;
+    }
+    if (Object.keys(db.sessions).length <= 1) {
+      res.status(400).json({ error: 'CANNOT_DELETE_LAST_SESSION', message: 'At least one persistent session must remain.' });
+      return;
+    }
+    delete db.sessions[sessionId];
+    recordAudit(user, 'ADMIN_SESSION_DELETED', `Master Owner deleted session ${sessionId}`);
+    saveDatabase(db);
+    res.json({ deletedSessionId: sessionId, remainingSessions: Object.keys(db.sessions).length });
+  });
+
   // Generate single-use, 60-second download ticket (credentials never exposed in URL)
   app.post('/api/admin/backup/create-ticket', requireOwnerAdmin, (req, res) => {
     const user = resolveUserFromRequest(req);
@@ -957,50 +1304,52 @@ async function startServer() {
     });
   });
 
-  // Secure read-only download endpoint for verified project backup archive
-  // Authenticated strictly via Authorization Bearer header or single-use ephemeral ticket
-  // NEVER exposes or accepts permanent credentials in the URL
+  // Generate a fresh, compressed database snapshot without exporting authentication secrets.
   app.get('/api/admin/backup/download', (req, res) => {
     const user = resolveUserFromRequest(req);
     const ticketId = (req.query.ticket as string) || '';
-    const hasValidTicket = ticketId ? consumeDownloadTicket(ticketId) : false;
+    const hasValidTicket = ticketId ? consumeDownloadTicket(ticketId, user.id) : false;
     const isOwner = user.role === 'OWNER_ADMIN';
 
-    // Strictly deny unauthenticated access or access with revoked keys
     if (!isOwner && !hasValidTicket) {
       res.status(403).json({
         error: 'ACCESS_DENIED',
-        message: 'Protected Laboratory Backup: Access restricted to authorized Owner/Admin.',
+        message: 'Protected Laboratory Backup: Access restricted to the authenticated Owner/Admin.',
       });
       return;
     }
 
-    const backupFile = '/backups/ai-gdt-backup-20261012_152241.tar.gz';
-    if (!fs.existsSync(backupFile)) {
-      res.status(404).json({
-        error: 'BACKUP_NOT_FOUND',
-        message: 'The requested backup archive could not be found on server.',
-      });
-      return;
-    }
-
-    const stat = fs.statSync(backupFile);
     recordAudit(
       user,
       'BACKUP_DOWNLOADED',
-      `Backup archive ai-gdt-backup-20261012_152241.tar.gz (${stat.size} bytes) downloaded safely via ${isOwner ? 'authenticated session' : 'single-use ticket'}.`
+      'Generated a compressed database snapshot with session credentials and password hashes excluded.'
     );
     saveDatabase(db);
 
-    res.setHeader('Content-Type', 'application/gzip');
-    res.setHeader(
-      'Content-Disposition',
-      'attachment; filename="ai-gdt-backup-20261012_152241.tar.gz"'
+    const safeUsers = Object.fromEntries(
+      Object.entries(db.users).map(([id, record]) => {
+        const { sessionToken: _legacySessionToken, sessionTokenHash: _sessionTokenHash, sessionTokenIssuedAt: _sessionTokenIssuedAt, passwordHash: _passwordHash, ...safeRecord } = record;
+        return [id, safeRecord];
+      })
     );
-    res.setHeader('Content-Length', stat.size);
+    const backupPayload = {
+      product: 'AI GDT',
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      database: {
+        ...db,
+        users: safeUsers,
+      },
+    };
+    const archive = gzipSync(Buffer.from(JSON.stringify(backupPayload, null, 2), 'utf8'));
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+
+    res.setHeader('Content-Type', 'application/gzip');
+    res.setHeader('Content-Disposition', `attachment; filename="ai-gdt-backup-${timestamp}.json.gz"`);
+    res.setHeader('Content-Length', archive.length);
     res.setHeader('Cache-Control', 'no-store, private');
-    const stream = fs.createReadStream(backupFile);
-    stream.pipe(res);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.end(archive);
   });
 
   if (process.env.NODE_ENV !== 'production') {
@@ -1024,4 +1373,5 @@ async function startServer() {
 
 startServer().catch((err) => {
   console.error('Fatal server startup error:', err);
+  process.exit(1);
 });

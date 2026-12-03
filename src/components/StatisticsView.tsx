@@ -16,7 +16,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-white font-display">
             Statistical, Mathematical &amp; Anomaly Laboratory
@@ -37,7 +37,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
       </div>
 
       {/* Multi-Window Rolling Statistics */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="border-b border-slate-800/80 pb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white font-display">
@@ -111,7 +111,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
       </div>
 
       {/* Transparent Mathematical Analysis */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-5">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="border-b border-slate-800/80 pb-3">
           <h2 className="text-base font-bold text-white font-display">
             02. Transparent Mathematical &amp; Distributional Analysis
@@ -221,7 +221,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
       </div>
 
       {/* Randomness / Anomaly Analysis */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
           <div>
             <h2 className="text-base font-bold text-white font-display">
@@ -269,7 +269,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
       </div>
 
       {/* Scenario Sensitivity Projections */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="border-b border-slate-800/80 pb-3">
           <h2 className="text-base font-bold text-white font-display">
             04. Deterministic Scenario &amp; Horizon Sensitivity

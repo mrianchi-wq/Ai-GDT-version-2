@@ -13,7 +13,7 @@ export const SequencesView: React.FC<SequencesViewProps> = ({ session, analysis 
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6">
         <h1 className="text-xl font-bold text-white font-display">
           Sequence Transitions &amp; N-Gram Structure Analysis
         </h1>
@@ -25,7 +25,7 @@ export const SequencesView: React.FC<SequencesViewProps> = ({ session, analysis 
       </div>
 
       {/* 9-Cell Transition Frequency Matrix */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="border-b border-slate-800/80 pb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white font-display">
@@ -110,7 +110,7 @@ export const SequencesView: React.FC<SequencesViewProps> = ({ session, analysis 
       </div>
 
       {/* Repeated Sequence Lengths & Historical N-Gram Structures */}
-      <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 sm:p-6 space-y-4">
+      <div className="ai-gdt-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="border-b border-slate-800/80 pb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white font-display">

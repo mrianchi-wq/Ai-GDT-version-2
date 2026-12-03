@@ -117,7 +117,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#0B1120] text-slate-100 overflow-hidden shadow-2xl">
+      <div className="w-full max-w-2xl ai-gdt-surface rounded-2xl text-slate-100 overflow-hidden shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
           <div>
             <h2 className="text-lg font-bold text-white font-display">

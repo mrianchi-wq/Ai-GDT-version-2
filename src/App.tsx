@@ -1,18 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  LayoutDashboard,
+  Home,
   Activity,
-  BarChart3,
-  Grid,
-  GitCommitHorizontal,
   History,
-  BrainCircuit,
   Settings,
-  User,
   Shield,
-  Smartphone,
-  Menu,
-  X,
   AlertTriangle,
 } from 'lucide-react';
 import {
@@ -24,7 +16,6 @@ import {
 } from './engine/types';
 import { analyzeSession } from './engine/gdtEngine';
 import {
-  clearSessionRounds,
   createNewSession,
   deleteSessionById,
   fetchInitialWorkspace,
@@ -34,18 +25,13 @@ import {
   undoSessionLastRound,
   updateSessionMetadata,
 } from './services/gdtApiService';
-import { DataQualityBar } from './components/DataQualityBar';
+import { BrandIcon } from './components/BrandMark';
 import { ImportExportModal } from './components/ImportExportModal';
 import { DashboardView } from './components/DashboardView';
+import { FloatingOverlayWidget } from './components/FloatingOverlayWidget';
 import { LiveAnalysisView } from './components/LiveAnalysisView';
-import { StatisticsView } from './components/StatisticsView';
-import { PatternsView } from './components/PatternsView';
-import { SequencesView } from './components/SequencesView';
 import { HistoryView } from './components/HistoryView';
-import { LearningView } from './components/LearningView';
-import { CompanionAndroidView } from './components/CompanionAndroidView';
 import {
-  AccountView,
   ProtectedAdminView,
   SettingsView,
 } from './components/SettingsAccountAdminViews';
@@ -53,33 +39,20 @@ import {
 export type NavTabId =
   | 'DASHBOARD'
   | 'LIVE_ANALYSIS'
-  | 'STATISTICS'
-  | 'PATTERNS'
-  | 'SEQUENCES'
   | 'HISTORY'
-  | 'LEARNING'
-  | 'ANDROID_COMPANION'
   | 'SETTINGS'
-  | 'ACCOUNT'
   | 'ADMIN';
 
-const NAV_ITEMS: Array<{
+const ORDINARY_NAV_ITEMS: Array<{
   id: NavTabId;
   label: string;
   shortLabel: string;
   icon: React.FC<{ className?: string }>;
 }> = [
-  { id: 'DASHBOARD', label: 'Dashboard', shortLabel: 'Dashboard', icon: LayoutDashboard },
-  { id: 'LIVE_ANALYSIS', label: 'Live Analysis', shortLabel: 'Analysis', icon: Activity },
-  { id: 'STATISTICS', label: 'Statistics', shortLabel: 'Stats', icon: BarChart3 },
-  { id: 'PATTERNS', label: 'Patterns', shortLabel: 'Patterns', icon: Grid },
-  { id: 'SEQUENCES', label: 'Sequences', shortLabel: 'Sequences', icon: GitCommitHorizontal },
+  { id: 'DASHBOARD', label: 'Home', shortLabel: 'Home', icon: Home },
+  { id: 'LIVE_ANALYSIS', label: 'Analysis', shortLabel: 'Analysis', icon: Activity },
   { id: 'HISTORY', label: 'History', shortLabel: 'History', icon: History },
-  { id: 'LEARNING', label: 'Learning', shortLabel: 'Learning', icon: BrainCircuit },
-  { id: 'ANDROID_COMPANION', label: 'Android Companion', shortLabel: 'Android', icon: Smartphone },
   { id: 'SETTINGS', label: 'Settings', shortLabel: 'Settings', icon: Settings },
-  { id: 'ACCOUNT', label: 'Account', shortLabel: 'Account', icon: User },
-  { id: 'ADMIN', label: 'Owner/Admin', shortLabel: 'Admin', icon: Shield },
 ];
 
 export default function App() {
@@ -92,11 +65,16 @@ export default function App() {
   const [isBusy, setIsBusy] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  // Floating Smart AI Overlay state (controlled by primary switch on Home)
+  const [isOverlayEnabled, setIsOverlayEnabled] = useState(false);
+  const [isOverlayMinimized, setIsOverlayMinimized] = useState(false);
+  const [isTouchThroughEnabled, setIsTouchThroughEnabled] = useState(false);
+
   const [modalState, setModalState] = useState<{
     isOpen: boolean;
     mode: 'IMPORT' | 'EXPORT';
   }>({ isOpen: false, mode: 'IMPORT' });
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
     setIsLoading(true);
@@ -111,7 +89,7 @@ export default function App() {
       setErrorBanner(
         err instanceof Error
           ? err.message
-          : 'Failed to initialize analytical workspace. Local recovery mode enabled.'
+          : 'Failed to initialize workspace. Local recovery mode enabled.'
       );
     } finally {
       setIsLoading(false);
@@ -130,6 +108,13 @@ export default function App() {
       window.removeEventListener('offline', handleOffline);
     };
   }, [loadWorkspace]);
+
+  // Never keep a non-owner on the protected ADMIN tab
+  useEffect(() => {
+    if (activeTab === 'ADMIN' && user && user.role !== 'OWNER_ADMIN') {
+      setActiveTab('DASHBOARD');
+    }
+  }, [activeTab, user]);
 
   const syncSessionToList = (updated: SessionData, updatedAnalysis: FullAnalysisReport) => {
     setActiveSession(updated);
@@ -172,21 +157,6 @@ export default function App() {
       setIsOffline(!res.syncedToServer);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Unable to undo last round.');
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleClearSession = async () => {
-    if (!activeSession || isBusy) return;
-    setErrorBanner(null);
-    setIsBusy(true);
-    try {
-      const res = await clearSessionRounds(activeSession);
-      syncSessionToList(res.session, res.analysis);
-      setIsOffline(!res.syncedToServer);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Unable to clear session.');
     } finally {
       setIsBusy(false);
     }
@@ -239,7 +209,7 @@ export default function App() {
       const res = await updateSessionMetadata(activeSession, { status });
       syncSessionToList(res.session, res.analysis);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Failed to update session status.');
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to update observation state.');
     }
   };
 
@@ -252,6 +222,63 @@ export default function App() {
     setErrorBanner(null);
     const res = await updateSessionMetadata(activeSession, updates);
     syncSessionToList(res.session, res.analysis);
+  };
+
+  const handleToggleLearningMode = async (enable: boolean) => {
+    if (!activeSession || isBusy) return;
+    setErrorBanner(null);
+    const current = activeSession.learningModeConfig || {
+      isEnabled: false,
+      minimumDurationMinutes: 30,
+      suppressSuggestions: false,
+      roundsCollectedDuringLearning: 0,
+      totalElapsedSeconds: 0,
+    };
+
+    if (enable) {
+      const res = await updateSessionMetadata(activeSession, {
+        learningModeConfig: {
+          ...current,
+          isEnabled: true,
+          startedAt: new Date().toISOString(),
+          minimumDurationMinutes: 30,
+          suppressSuggestions: false,
+        },
+      });
+      syncSessionToList(res.session, res.analysis);
+      return;
+    }
+
+    const startedMs = current.startedAt ? Date.parse(current.startedAt) : Date.now();
+    const activeSec = Number.isFinite(startedMs)
+      ? Math.max(0, Math.floor((Date.now() - startedMs) / 1000))
+      : 0;
+    const totalSec = (current.totalElapsedSeconds || 0) + activeSec;
+    const minSec = Math.max(30, current.minimumDurationMinutes || 30) * 60;
+
+    if (totalSec < minSec) {
+      const remainingMins = Math.ceil((minSec - totalSec) / 60);
+      setErrorBanner(
+        `Learning Mode requires a minimum 30-minute run (${remainingMins}m remaining before turning OFF).`
+      );
+      return;
+    }
+
+    const res = await updateSessionMetadata(activeSession, {
+      learningModeConfig: {
+        ...current,
+        isEnabled: false,
+        totalElapsedSeconds: totalSec,
+      },
+    });
+    syncSessionToList(res.session, res.analysis);
+  };
+
+  const handleToggleOverlay = (enable: boolean) => {
+    setIsOverlayEnabled(enable);
+    if (!enable) {
+      setIsTouchThroughEnabled(false);
+    }
   };
 
   const handleImportSubmit = async (params: {
@@ -270,151 +297,112 @@ export default function App() {
 
   if (isLoading || !activeSession || !analysis || !user) {
     return (
-      <div className="min-h-screen bg-[#070B14] text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl border border-slate-800 bg-[#0B1120] p-6 space-y-4">
-          <div className="text-lg font-bold font-display text-white">AI GDT</div>
-          <div className="text-xs text-slate-400">
-            Initializing Dragon vs Tiger Statistical &amp; Mathematical Engine...
+      <div className="min-h-screen ai-gdt-backdrop text-slate-100 flex items-center justify-center p-6">
+        <div className="ai-gdt-surface max-w-md w-full rounded-3xl p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <BrandIcon size="sm" />
+            <div className="text-lg font-bold font-display text-white">AI GDT</div>
+          </div>
+          <div className="text-xs text-slate-300">
+            Initializing Smart AI Engine...
           </div>
           <div className="space-y-2">
-            <div className="h-3 bg-slate-800 rounded animate-pulse w-3/4" />
-            <div className="h-3 bg-slate-800 rounded animate-pulse w-1/2" />
+            <div className="h-3 bg-white/10 rounded w-3/4" />
+            <div className="h-3 bg-white/10 rounded w-1/2" />
           </div>
         </div>
       </div>
     );
   }
 
+  const isOwner = user.role === 'OWNER_ADMIN';
+  const visibleNavItems = isOwner
+    ? [
+        ...ORDINARY_NAV_ITEMS,
+        { id: 'ADMIN' as NavTabId, label: 'Master Owner', shortLabel: 'Owner', icon: Shield },
+      ]
+    : ORDINARY_NAV_ITEMS;
+
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col pb-20 md:pb-10">
-      {/* Top Bar Contract: 3 Zones (Brand Wordmark — Primary Nav Links — Primary Action) */}
-      <header className="sticky top-0 z-30 h-14 border-b border-slate-800/90 bg-[#070B14]/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between">
+    <div className="min-h-screen ai-gdt-backdrop text-slate-100 flex flex-col pb-20 md:pb-10">
+      {/* Clean Top Header across all pages */}
+      <header className="sticky top-0 z-30 h-16 border-b border-white/10 bg-slate-950/65 backdrop-blur-xl px-4 sm:px-6 flex items-center justify-between gap-4">
         <a
-          href="#dashboard"
+          href="#home"
           onClick={(e) => {
             e.preventDefault();
             setActiveTab('DASHBOARD');
           }}
-          className="text-lg font-bold tracking-wider text-white font-display whitespace-nowrap"
+          className="flex items-center gap-2.5 whitespace-nowrap shrink-0"
         >
-          AI GDT
+          <BrandIcon size="sm" />
+          <div className="text-base font-bold tracking-wider text-white font-display leading-none">
+            AI GDT
+          </div>
         </a>
 
-        <nav className="hidden md:flex items-center gap-5 text-xs font-medium text-slate-300">
-          {NAV_ITEMS.slice(0, 5).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`py-1 transition-colors whitespace-nowrap ${
-                activeTab === item.id
-                  ? 'text-amber-400 underline underline-offset-8 decoration-2'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <nav className="hidden md:flex items-center gap-2" aria-label="Main Navigation">
+          {visibleNavItems.map((item) => {
+            const Icon = item.icon;
+            const isAct = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`min-h-[40px] px-4 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                  isAct
+                    ? item.id === 'ADMIN'
+                      ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
+                      : 'bg-cyan-500/20 text-white border border-cyan-400/45'
+                    : 'text-slate-300 hover:text-white hover:bg-white/10 border border-transparent'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setModalState({ isOpen: true, mode: 'IMPORT' })}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 whitespace-nowrap transition-colors"
-          >
-            Import / Export
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileSheetOpen(true)}
-            className="md:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-200"
-            aria-label="Open navigation menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+        <div className="text-xs font-mono text-slate-300 shrink-0 hidden sm:block">
+          {activeSession.name}
         </div>
       </header>
 
-      {/* Desktop Secondary Workspace Switcher (Areas 1–10) */}
-      <div className="hidden md:block border-b border-slate-800/60 bg-[#0B1120]/70 px-6 py-2">
-        <div className="max-w-7xl mx-auto flex items-center justify-between text-xs">
-          <div className="flex items-center gap-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isAct = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                    isAct
-                      ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="text-slate-400 font-mono tabular-nums whitespace-nowrap pl-4">
-            {activeSession.sessionId} · {analysis.core.totalRounds}R
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content Viewport */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+      {/* Main Viewport */}
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         {errorBanner && (
-          <div className="rounded-xl border border-amber-500/50 bg-amber-950/30 px-4 py-3 flex items-center justify-between gap-3 text-xs text-amber-200">
+          <div className="rounded-2xl border border-amber-500/50 bg-amber-950/55 backdrop-blur-md px-4 py-3 flex items-center justify-between gap-3 text-xs text-amber-100">
             <div className="flex items-center gap-2.5">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
               <span>{errorBanner}</span>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {activeSession.status === 'PAUSED' && (
-                <button
-                  type="button"
-                  onClick={() => handleSetSessionStatus('ACTIVE')}
-                  className="px-2.5 py-1 rounded bg-amber-500 text-slate-950 font-semibold"
-                >
-                  Resume Now
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setErrorBanner(null)}
-                className="text-slate-400 hover:text-white"
-              >
-                Dismiss
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setErrorBanner(null)}
+              className="text-slate-200 hover:text-white px-2 py-1"
+            >
+              Dismiss
+            </button>
           </div>
         )}
-
-        <DataQualityBar report={analysis.dataQuality} isOfflineFallback={isOffline} />
 
         {activeTab === 'DASHBOARD' && (
           <DashboardView
             session={activeSession}
-            sessionsList={sessionsList}
             analysis={analysis}
             isBusy={isBusy}
-            onRecordResult={handleRecordResult}
-            onStartSession={() => handleSetSessionStatus('ACTIVE')}
-            onPauseSession={() => handleSetSessionStatus('PAUSED')}
-            onResumeSession={() => handleSetSessionStatus('ACTIVE')}
-            onUndoLast={handleUndoLast}
-            onClearSession={handleClearSession}
-            onNewSession={() => handleCreateNewSession()}
-            onSwitchSession={handleSwitchSession}
-            onNavigateTab={(t) => setActiveTab(t as NavTabId)}
-            onOpenImport={() => setModalState({ isOpen: true, mode: 'IMPORT' })}
-            onOpenExport={() => setModalState({ isOpen: true, mode: 'EXPORT' })}
+            isOverlayEnabled={isOverlayEnabled}
+            isOverlayMinimized={isOverlayMinimized}
+            isTouchThroughEnabled={isTouchThroughEnabled}
+            onToggleOverlay={handleToggleOverlay}
+            onSetOverlayMinimized={setIsOverlayMinimized}
+            onSetTouchThrough={setIsTouchThroughEnabled}
+            onToggleObservation={async (enable) =>
+              handleSetSessionStatus(enable ? 'ACTIVE' : 'PAUSED')
+            }
+            onToggleLearningMode={handleToggleLearningMode}
           />
         )}
 
@@ -422,26 +410,14 @@ export default function App() {
           <LiveAnalysisView
             session={activeSession}
             analysis={analysis}
+            user={user}
             isBusy={isBusy}
+            isOffline={isOffline}
             onRecordResult={handleRecordResult}
             onUndoLast={handleUndoLast}
-          />
-        )}
-
-        {activeTab === 'STATISTICS' && (
-          <StatisticsView
-            session={activeSession}
-            analysis={analysis}
             onOpenImport={() => setModalState({ isOpen: true, mode: 'IMPORT' })}
+            onRefreshSession={loadWorkspace}
           />
-        )}
-
-        {activeTab === 'PATTERNS' && (
-          <PatternsView session={activeSession} analysis={analysis} />
-        )}
-
-        {activeTab === 'SEQUENCES' && (
-          <SequencesView session={activeSession} analysis={analysis} />
         )}
 
         {activeTab === 'HISTORY' && (
@@ -456,60 +432,69 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'LEARNING' && (
-          <LearningView session={activeSession} analysis={analysis} />
-        )}
-
-        {activeTab === 'ANDROID_COMPANION' && (
-          <CompanionAndroidView
-            session={activeSession}
-            onRefreshSession={loadWorkspace}
-            isBusy={isBusy}
-          />
-        )}
-
         {activeTab === 'SETTINGS' && (
-          <SettingsView session={activeSession} onSaveSettings={handleSaveSettings} />
-        )}
-
-        {activeTab === 'ACCOUNT' && (
-          <AccountView
-            user={user}
+          <SettingsView
+            session={activeSession}
             sessionsList={sessionsList}
+            user={user}
+            onSaveSettings={handleSaveSettings}
             onUserUpdated={(u) => setUser(u)}
+            onOpenOwnerConsole={() => setActiveTab('ADMIN')}
           />
         )}
 
-        {activeTab === 'ADMIN' && (
+        {activeTab === 'ADMIN' && isOwner && (
           <ProtectedAdminView
             user={user}
+            analysis={analysis}
+            isOffline={isOffline}
             onUserUpdated={(u) => setUser(u)}
             onRefreshWorkspace={loadWorkspace}
+            onSelectSession={(sessionId) => {
+              handleSwitchSession(sessionId);
+              setActiveTab('DASHBOARD');
+            }}
+            onLockExit={() => setActiveTab('DASHBOARD')}
           />
         )}
       </main>
 
-      {/* Laboratory Footer */}
-      <footer className="border-t border-slate-800/80 py-5 px-4 sm:px-6 text-center text-xs text-slate-500">
-        AI GDT — Dragon vs Tiger Analysis · Independent Statistical &amp; Mathematical Laboratory ·
-        Analyzes user-provided session data only; statistical signals never guarantee future outcomes.
-      </footer>
+      {/* Interactive Floating Smart AI Overlay (synced with Home primary switch across all tabs) */}
+      <FloatingOverlayWidget
+        isOpen={isOverlayEnabled}
+        isMinimized={isOverlayMinimized}
+        isTouchThrough={isTouchThroughEnabled}
+        session={activeSession}
+        analysis={analysis}
+        isBusy={isBusy}
+        onSetMinimized={setIsOverlayMinimized}
+        onSetTouchThrough={setIsTouchThroughEnabled}
+        onClose={() => handleToggleOverlay(false)}
+        onRecordResult={handleRecordResult}
+        onUndoLast={handleUndoLast}
+      />
 
-      {/* Mobile Fixed Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#070B14]/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-5 items-center">
-        {NAV_ITEMS.slice(0, 4).map((item) => {
+      {/* Mobile Bottom Tab Bar (Only 4 ordinary sections, or 5 when authenticated as Master Owner) */}
+      <nav
+        aria-label="Mobile Navigation"
+        className={`md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-slate-950/85 backdrop-blur-xl border-t border-white/10 grid items-center ${
+          isOwner ? 'grid-cols-5' : 'grid-cols-4'
+        }`}
+      >
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const isAct = activeTab === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => {
-                setActiveTab(item.id);
-                setMobileSheetOpen(false);
-              }}
+              onClick={() => setActiveTab(item.id)}
               className={`min-h-[44px] flex flex-col items-center justify-center ${
-                isAct ? 'text-amber-400' : 'text-slate-400 hover:text-slate-200'
+                isAct
+                  ? item.id === 'ADMIN'
+                    ? 'text-amber-300'
+                    : 'text-cyan-300'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <Icon className="w-5 h-5" />
@@ -519,66 +504,7 @@ export default function App() {
             </button>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() => setMobileSheetOpen(true)}
-          className={`min-h-[44px] flex flex-col items-center justify-center ${
-            NAV_ITEMS.slice(4).some((i) => i.id === activeTab)
-              ? 'text-amber-400'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <Menu className="w-5 h-5" />
-          <span className="text-[10px] font-medium tracking-tight mt-0.5">All Areas</span>
-        </button>
       </nav>
-
-      {/* Mobile Bottom Sheet Drawer */}
-      {mobileSheetOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex flex-col justify-end md:hidden">
-          <div className="rounded-t-3xl border-t border-slate-800 bg-[#0B1120] p-5 space-y-4">
-            <div className="w-10 h-1.5 bg-slate-700 rounded-full mx-auto" />
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-white font-display">
-                AI GDT Laboratory Areas (10)
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileSheetOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const isAct = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setMobileSheetOpen(false);
-                    }}
-                    className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-2.5 ${
-                      isAct
-                        ? 'border-blue-500 bg-blue-600/20 text-white'
-                        : 'border-slate-800 bg-[#070B14] text-slate-300'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span className="text-xs font-semibold truncate">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Import / Export Modal */}
       <ImportExportModal

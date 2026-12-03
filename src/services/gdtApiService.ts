@@ -3,6 +3,7 @@ import {
   FullAnalysisReport,
   Outcome,
   SessionData,
+  SessionLearningModeConfig,
   SessionStatus,
   UserProfile,
 } from '../engine/types';
@@ -23,6 +24,17 @@ const STORAGE_KEYS = {
   TOKEN: 'AI_GDT_AUTH_TOKEN_V1',
 };
 
+export interface AdminSessionSummary {
+  sessionId: string;
+  name: string;
+  userId: string;
+  status: SessionStatus;
+  roundCount: number;
+  observedCount: number;
+  manualCount: number;
+  updatedAt: string;
+}
+
 export interface AdminOverviewData {
   systemMetrics: {
     totalUsers: number;
@@ -33,6 +45,13 @@ export interface AdminOverviewData {
   };
   globalBaselineConfig: AnalysisConfig;
   users: UserProfile[];
+  sessionsSummary: AdminSessionSummary[];
+  backupSummary: {
+    snapshotFormat: string;
+    totalSessions: number;
+    totalRounds: number;
+    totalProfiles: number;
+  };
   auditLogs: Array<{
     id: string;
     timestamp: string;
@@ -45,9 +64,9 @@ export interface AdminOverviewData {
 
 export function getStoredToken(): string {
   try {
-    return localStorage.getItem(STORAGE_KEYS.TOKEN) || 'tok-public-analyst-default';
+    return localStorage.getItem(STORAGE_KEYS.TOKEN) || '';
   } catch {
-    return 'tok-public-analyst-default';
+    return '';
   }
 }
 
@@ -73,6 +92,12 @@ export function getStoredUser(): UserProfile {
 
 export function saveStoredAuth(user: UserProfile, token: string): void {
   try {
+    const previousUser = getStoredUser();
+    if (previousUser.id && previousUser.id !== user.id) {
+      // Never carry one account's offline cache into another account's workspace.
+      localStorage.removeItem(STORAGE_KEYS.SESSIONS);
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_ID);
+    }
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
     localStorage.setItem(STORAGE_KEYS.TOKEN, token);
   } catch {
@@ -133,12 +158,10 @@ function upsertCachedSession(updated: SessionData): SessionData[] {
 
 async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
-  const user = getStoredUser();
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${token}`,
-    'x-gdt-user-id': user.id,
     ...((options.headers as Record<string, string>) || {}),
   };
 
@@ -162,13 +185,19 @@ export async function fetchInitialWorkspace(): Promise<{
   isOfflineFallback: boolean;
 }> {
   try {
-    const [authRes, sessionsRes] = await Promise.all([
-      apiRequest<{ user: UserProfile; token: string }>('/api/auth/me'),
-      apiRequest<{ sessions: SessionData[] }>('/api/sessions'),
-    ]);
+    // Establish or refresh the private guest/account session first. The
+    // returned bearer token is required for all subsequent workspace requests.
+    const existingToken = getStoredToken();
+    const authRes = await apiRequest<{ user: UserProfile; token?: string }>('/api/auth/me');
+    // A valid session is no longer echoed by the server; reuse the bearer token
+    // already held by this browser. A new/expired session receives a fresh token.
+    const activeToken = authRes.token || existingToken;
+    if (!activeToken) {
+      throw new Error('The server did not provide an authenticated session token.');
+    }
+    saveStoredAuth(authRes.user, activeToken);
 
-    saveStoredAuth(authRes.user, authRes.token);
-
+    const sessionsRes = await apiRequest<{ sessions: SessionData[] }>('/api/sessions');
     let sessions = sessionsRes.sessions;
     if (!sessions || sessions.length === 0) {
       const created = await apiRequest<{ session: SessionData }>('/api/sessions', {
@@ -379,6 +408,7 @@ export async function updateSessionMetadata(
     name?: string;
     analysisConfig?: Partial<AnalysisConfig>;
     analystNotes?: string;
+    learningModeConfig?: Partial<SessionLearningModeConfig>;
   }
 ): Promise<{
   session: SessionData;
@@ -396,6 +426,13 @@ export async function updateSessionMetadata(
     upsertCachedSession(res.session);
     return { session: res.session, analysis: res.analysis, syncedToServer: true };
   } catch {
+    const existingLearning = session.learningModeConfig || {
+      isEnabled: false,
+      minimumDurationMinutes: 30,
+      suppressSuggestions: false,
+      roundsCollectedDuringLearning: 0,
+      totalElapsedSeconds: 0,
+    };
     const updated: SessionData = {
       ...session,
       updatedAt: new Date().toISOString(),
@@ -411,6 +448,9 @@ export async function updateSessionMetadata(
             ? updates.analystNotes
             : session.observationState.analystNotes,
       },
+      learningModeConfig: updates.learningModeConfig
+        ? { ...existingLearning, ...updates.learningModeConfig }
+        : session.learningModeConfig,
     };
     upsertCachedSession(updated);
     return { session: updated, analysis: analyzeSession(updated), syncedToServer: false };
@@ -554,13 +594,14 @@ export async function checkAdminKeyStatus(): Promise<{
 
 export async function setupAdminKey(
   email: string,
-  newAdminKey: string
+  newAdminKey: string,
+  setupToken: string
 ): Promise<{ user: UserProfile; token: string }> {
   const res = await apiRequest<{ user: UserProfile; token: string }>(
     '/api/auth/setup-admin-key',
     {
       method: 'POST',
-      body: JSON.stringify({ email, newAdminKey }),
+      body: JSON.stringify({ email, newAdminKey, setupToken }),
     }
   );
   saveStoredAuth(res.user, res.token);
@@ -575,15 +616,27 @@ export async function createBackupDownloadTicket(): Promise<string> {
   return res.ticketId;
 }
 
+export async function clearSessionAdmin(sessionId: string): Promise<void> {
+  await apiRequest<{ clearedSessionId: string }>(
+    `/api/admin/sessions/${encodeURIComponent(sessionId)}/clear`,
+    { method: 'POST' }
+  );
+}
+
+export async function deleteSessionAdmin(sessionId: string): Promise<void> {
+  await apiRequest<{ deletedSessionId: string }>(
+    `/api/admin/sessions/${encodeURIComponent(sessionId)}`,
+    { method: 'DELETE' }
+  );
+}
+
 export async function downloadBackupArchive(): Promise<void> {
   const token = getStoredToken();
-  const user = getStoredUser();
 
   const response = await fetch('/api/admin/backup/download', {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${token}`,
-      'x-gdt-user-id': user.id,
     },
   });
 
@@ -596,7 +649,7 @@ export async function downloadBackupArchive(): Promise<void> {
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'ai-gdt-backup-20261012_152241.tar.gz';
+  a.download = 'ai-gdt-backup.json.gz';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

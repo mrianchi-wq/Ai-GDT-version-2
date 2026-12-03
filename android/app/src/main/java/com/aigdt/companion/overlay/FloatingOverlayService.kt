@@ -1,92 +1,209 @@
 package com.aigdt.companion.overlay
 
 import android.app.Service
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.aigdt.companion.MainActivity
 import com.aigdt.companion.R
+import com.aigdt.companion.analysis.PredictionPerformanceStore
+import com.aigdt.companion.analysis.PredictionPerformanceTracker
+import com.aigdt.companion.analysis.SessionHistoryMapper
+import com.aigdt.companion.analysis.SmartAiCoordinator
+import com.aigdt.companion.model.AnalysisStatus
+import com.aigdt.companion.model.GameplayPhase
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
+import com.aigdt.companion.model.PipelineStage
 import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
+import com.aigdt.companion.model.SmartOverlayDecision
 import com.aigdt.companion.network.AiGdtDataEngineClient
+import com.aigdt.companion.recognition.CardRoundStore
 import com.aigdt.companion.service.ObservationForegroundService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
- * Movable, Clearly Visible Floating AI GDT Companion Panel
- * Occupies approximately 20% of usable phone screen.
- * Keeps underlying Dragon vs Tiger / Tie game visible behind it.
- *
- * Capabilities:
- * - Movable / Draggable across screen via touch header
- * - Minimize / Expand toggle
- * - Close / Dismiss button
- * - Start / Pause / Resume / Stop Observation controls
- * - Dragon / Tiger / Tie counts & historical percentages
- * - Experimental, clearly labeled estimates (suppressed during Learning Mode)
- * - Anti-duplicate entry safeguard
+ * Movable, Clearly Visible Floating AI GDT Companion Panel.
+ * Occupies approximately 20% of usable phone screen (~220dp width).
+ * Displays Smart AI pre-result locked suggestions with graphical Dragon/Tiger/Tie
+ * badges and calibrated percentages, WAITING FOR SUFFICIENT DATA abstention,
+ * Start / Pause / Resume / Stop observation controls, minimize/expand,
+ * and Android 12+ compliant Touch-Through Mode paired with a compact unlock pill.
  */
 class FloatingOverlayService : Service() {
 
+    companion object {
+        const val ACTION_TOGGLE_TOUCH_THROUGH = "ACTION_TOGGLE_TOUCH_THROUGH"
+        const val ACTION_SET_TOUCH_THROUGH = "ACTION_SET_TOUCH_THROUGH"
+        const val EXTRA_TOUCH_THROUGH_ENABLED = "EXTRA_TOUCH_THROUGH_ENABLED"
+        const val ACTION_SET_MINIMIZED = "ACTION_SET_MINIMIZED"
+        const val EXTRA_MINIMIZED = "EXTRA_MINIMIZED"
+    }
+
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
-    private val scope = CoroutineScope(Dispatchers.Main + Job())
+    private var overlayParams: WindowManager.LayoutParams? = null
+    private var touchPillView: View? = null
+    private var touchPillParams: WindowManager.LayoutParams? = null
+
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var stateCollectJob: Job? = null
-    private val apiClient = AiGdtDataEngineClient()
+    private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
+    private val performanceStore by lazy { PredictionPerformanceStore(applicationContext) }
+    private val cardRoundStore by lazy { CardRoundStore(applicationContext) }
+
+    private val configCallback = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            reclampOverlayWindows()
+        }
+
+        override fun onLowMemory() = Unit
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        setupOverlayView()
+        registerComponentCallbacks(configCallback)
+        if (!setupOverlayView()) {
+            stopSelf()
+            return
+        }
         observeCompanionState()
         ObservationForegroundService.updateState { it.copy(isOverlayShowing = true) }
+
+        val seq = ObservationForegroundService.sharedRequestSeq.incrementAndGet()
+        scope.launch {
+            apiClient.updateBaseUrl(ObservationForegroundService.observationState.value.backendUrl)
+            val hydration = apiClient.fetchSessionSnapshot() ?: return@launch
+            if (seq != ObservationForegroundService.sharedRequestSeq.get()) return@launch
+            val perf = withContext(Dispatchers.IO) { performanceStore.read(hydration.sessionId) }
+            val cardSummary = withContext(Dispatchers.IO) { cardRoundStore.summary() }
+            ObservationForegroundService.updateState { cur ->
+                if (cur.totalRoundsObserved > hydration.rounds.size && cur.isObserving) {
+                    return@updateState cur
+                }
+                val stats = SessionHistoryMapper.toSessionStats(hydration.rounds, hydration.analysis)
+                val decision = SmartAiCoordinator.decideOrPreserveLock(
+                    currentLock = cur.smartDecision,
+                    nextRoundNumber = hydration.rounds.size + 1,
+                    observationStatus = cur.observationStatus,
+                    gameplayPhase = cur.gameplayPhase,
+                    analysis = hydration.analysis,
+                    cardSummary = cardSummary
+                )
+                cur.copy(
+                    activeSessionId = hydration.sessionId,
+                    isConnectedToEngine = true,
+                    totalRoundsObserved = hydration.rounds.size,
+                    stats = stats,
+                    latestAnalysisSnapshot = hydration.analysis,
+                    smartDecision = decision,
+                    predictionPerformance = perf,
+                    cardRoundsRecorded = cardSummary.totalRounds,
+                    analysisStatus = if (hydration.analysis != null) {
+                        AnalysisStatus.READY_WAITING_FOR_TIMING
+                    } else {
+                        AnalysisStatus.WAITING_FOR_DATA
+                    }
+                )
+            }
+        }
     }
 
-    private fun setupOverlayView() {
-        val layoutInflater = LayoutInflater.from(this)
-        overlayView = layoutInflater.inflate(R.layout.layout_floating_companion, null)
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_TOGGLE_TOUCH_THROUGH -> {
+                val next = !ObservationForegroundService.observationState.value.isTouchThroughEnabled
+                applyTouchThroughMode(next)
+            }
+            ACTION_SET_TOUCH_THROUGH -> {
+                val enabled = intent.getBooleanExtra(EXTRA_TOUCH_THROUGH_ENABLED, false)
+                applyTouchThroughMode(enabled)
+            }
+            ACTION_SET_MINIMIZED -> {
+                val minimized = intent.getBooleanExtra(EXTRA_MINIMIZED, false)
+                setMinimizedState(minimized)
+            }
+        }
+        return START_NOT_STICKY
+    }
 
-        val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    private fun overlayWindowType(): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
             @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
+    }
 
-        // Target approximately 20% screen area footprint:
-        // Width ~ 220dp, height wraps compact content (~ 220-280dp)
+    private fun setupOverlayView(): Boolean {
+        val layoutInflater = LayoutInflater.from(this)
+        overlayView = layoutInflater.inflate(R.layout.layout_floating_companion, null)
+        touchPillView = layoutInflater.inflate(R.layout.layout_overlay_touch_pill, null)
+
+        val initialTouchThrough = ObservationForegroundService.observationState.value.isTouchThroughEnabled
+        val initialSpec = OverlayLayoutPolicy.resolveWindowTouchSpec(initialTouchThrough)
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            layoutType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            overlayWindowType(),
+            initialSpec.flags,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 24
             y = 120
+            alpha = initialSpec.alpha
         }
+        overlayParams = params
 
-        // Enable Drag / Repositioning via top header and icon handle
+        val pillParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayWindowType(),
+            OverlayLayoutPolicy.WINDOW_FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 24
+            y = 48
+            alpha = OverlayLayoutPolicy.INTERACTIVE_ALPHA
+        }
+        touchPillParams = pillParams
+
         var initialX = 0
         var initialY = 0
         var initialTouchX = 0f
@@ -102,9 +219,26 @@ class FloatingOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = initialX + (event.rawX - initialTouchX).toInt()
-                    params.y = initialY + (event.rawY - initialTouchY).toInt()
-                    windowManager?.updateViewLayout(overlayView, params)
+                    val metrics = resources.displayMetrics
+                    val viewW = overlayView?.width?.takeIf { it > 0 }
+                        ?: OverlayLayoutPolicy.dpToPx(220, metrics.density)
+                    val viewH = overlayView?.height?.takeIf { it > 0 }
+                        ?: OverlayLayoutPolicy.dpToPx(200, metrics.density)
+                    val clamped = OverlayLayoutPolicy.clampPosition(
+                        x = initialX + (event.rawX - initialTouchX).toInt(),
+                        y = initialY + (event.rawY - initialTouchY).toInt(),
+                        viewWidthPx = viewW,
+                        viewHeightPx = viewH,
+                        screenWidthPx = metrics.widthPixels,
+                        screenHeightPx = metrics.heightPixels
+                    )
+                    params.x = clamped.x
+                    params.y = clamped.y
+                    overlayView?.let { view ->
+                        if (view.isAttachedToWindow) {
+                            runCatching { windowManager?.updateViewLayout(view, params) }
+                        }
+                    }
                     true
                 }
                 else -> false
@@ -113,47 +247,107 @@ class FloatingOverlayService : Service() {
 
         overlayView?.findViewById<View>(R.id.ll_overlay_header)?.setOnTouchListener(dragListener)
         overlayView?.findViewById<ImageView>(R.id.iv_move_handle)?.setOnTouchListener(dragListener)
+        overlayView?.findViewById<TextView>(R.id.tv_overlay_mini_summary)?.setOnTouchListener(dragListener)
 
-        // Close / Dismiss Overlay Button
+        overlayView?.findViewById<Button>(R.id.btn_overlay_touch_through)?.setOnClickListener {
+            applyTouchThroughMode(true)
+        }
+
         overlayView?.findViewById<ImageButton>(R.id.btn_close_overlay)?.setOnClickListener {
             stopSelf()
         }
 
-        // Minimize / Expand Toggle
-        val contentContainer = overlayView?.findViewById<LinearLayout>(R.id.ll_overlay_content)
-        val miniBar = overlayView?.findViewById<LinearLayout>(R.id.ll_overlay_minimized_bar)
-
         overlayView?.findViewById<ImageButton>(R.id.btn_minimize_overlay)?.setOnClickListener {
-            contentContainer?.visibility = View.GONE
-            miniBar?.visibility = View.VISIBLE
-            ObservationForegroundService.updateState { it.copy(isOverlayMinimized = true) }
+            setMinimizedState(true)
         }
 
         overlayView?.findViewById<ImageButton>(R.id.btn_expand_overlay)?.setOnClickListener {
-            contentContainer?.visibility = View.VISIBLE
-            miniBar?.visibility = View.GONE
-            ObservationForegroundService.updateState { it.copy(isOverlayMinimized = false) }
+            setMinimizedState(false)
         }
 
-        // Manual Result Recording from Overlay (with duplicate suppression)
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        var pillInitX = 0
+        var pillInitY = 0
+        var pillTouchX = 0f
+        var pillTouchY = 0f
+        var pillMoved = false
+
+        touchPillView?.setOnTouchListener { view, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    pillInitX = pillParams.x
+                    pillInitY = pillParams.y
+                    pillTouchX = event.rawX
+                    pillTouchY = event.rawY
+                    pillMoved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - pillTouchX
+                    val dy = event.rawY - pillTouchY
+                    if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
+                        pillMoved = true
+                    }
+                    if (pillMoved) {
+                        val metrics = resources.displayMetrics
+                        val viewW = view.width.takeIf { it > 0 }
+                            ?: OverlayLayoutPolicy.dpToPx(170, metrics.density)
+                        val viewH = view.height.takeIf { it > 0 }
+                            ?: OverlayLayoutPolicy.dpToPx(32, metrics.density)
+                        val clamped = OverlayLayoutPolicy.clampPosition(
+                            x = pillInitX + dx.toInt(),
+                            y = pillInitY + dy.toInt(),
+                            viewWidthPx = viewW,
+                            viewHeightPx = viewH,
+                            screenWidthPx = metrics.widthPixels,
+                            screenHeightPx = metrics.heightPixels
+                        )
+                        pillParams.x = clamped.x
+                        pillParams.y = clamped.y
+                        if (view.isAttachedToWindow) {
+                            runCatching { windowManager?.updateViewLayout(view, pillParams) }
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!pillMoved) {
+                        applyTouchThroughMode(false)
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
         fun recordManualOutcome(outcome: Outcome) {
-            val state = ObservationForegroundService.observationState.value
-            // Prevent accidental double clicks within 1500ms
-            if (System.currentTimeMillis() - state.lastDetectionTimestampMs < 1500L && state.lastDetectedOutcome == outcome) {
+            val snapshotState = ObservationForegroundService.observationState.value
+            if (System.currentTimeMillis() - snapshotState.lastDetectionTimestampMs < 1500L &&
+                snapshotState.lastDetectedOutcome == outcome
+            ) {
                 return
             }
 
-            ObservationForegroundService.updateState {
-                val newRounds = it.totalRoundsObserved + 1
-                val curStats = it.stats
+            val newRounds = snapshotState.totalRoundsObserved + 1
+            val updatedPerf = PredictionPerformanceTracker.evaluateRound(
+                priorDecision = snapshotState.smartDecision,
+                priorPerformance = snapshotState.predictionPerformance,
+                recordedRoundNumber = newRounds,
+                actualOutcome = outcome,
+                recognitionStatus = RecognitionStatus.MANUAL_ENTRY
+            )
+            val activeSessionId = snapshotState.activeSessionId
+
+            ObservationForegroundService.updateState { cur ->
+                val curStats = cur.stats
                 val newD = curStats.dragonCount + (if (outcome == Outcome.DRAGON) 1 else 0)
                 val newT = curStats.tigerCount + (if (outcome == Outcome.TIGER) 1 else 0)
                 val newE = curStats.tieCount + (if (outcome == Outcome.TIE) 1 else 0)
                 val dPct = if (newRounds > 0) (newD.toFloat() / newRounds) * 100f else 0f
                 val tPct = if (newRounds > 0) (newT.toFloat() / newRounds) * 100f else 0f
                 val ePct = if (newRounds > 0) (newE.toFloat() / newRounds) * 100f else 0f
-
                 val streakCount = if (curStats.currentStreakOutcome == outcome) curStats.currentStreakCount + 1 else 1
+
                 val updatedStats = curStats.copy(
                     totalRounds = newRounds,
                     dragonCount = newD,
@@ -168,24 +362,85 @@ class FloatingOverlayService : Service() {
                     longestTigerStreak = if (outcome == Outcome.TIGER) maxOf(curStats.longestTigerStreak, streakCount) else curStats.longestTigerStreak
                 )
 
-                it.copy(
+                cur.copy(
                     lastDetectedOutcome = outcome,
+                    lastAutoRecordedOutcome = outcome,
                     lastDetectionStatus = RecognitionStatus.MANUAL_ENTRY,
                     lastDetectionConfidence = 1.0f,
                     lastDetectionTimestampMs = System.currentTimeMillis(),
                     totalRoundsObserved = newRounds,
-                    stats = updatedStats
+                    lastDetectionRawText = "MANUAL: ${outcome.name}",
+                    stats = updatedStats,
+                    predictionPerformance = updatedPerf,
+                    learningMode = if (cur.learningMode.isEnabled) {
+                        cur.learningMode.copy(
+                            roundsCollectedDuringLearning = cur.learningMode.roundsCollectedDuringLearning + 1
+                        )
+                    } else cur.learningMode,
+                    analysisStatus = AnalysisStatus.THINKING,
+                    lastAnalysisDurationMs = 0L,
+                    analysisDisclaimer = "Analysing Dragon, Tiger and Tie for R#${newRounds + 1}."
                 )
             }
 
+            val reqSeq = ObservationForegroundService.sharedRequestSeq.incrementAndGet()
             scope.launch {
-                apiClient.recordRound(
-                    sessionId = state.activeSessionId,
+                withContext(Dispatchers.IO) {
+                    performanceStore.write(activeSessionId, updatedPerf)
+                }
+                apiClient.updateBaseUrl(snapshotState.backendUrl)
+                val startedAt = System.currentTimeMillis()
+                val snapshot = apiClient.recordRoundWithAnalysis(
+                    sessionId = activeSessionId,
                     outcome = outcome,
                     source = RecordSource.MANUAL,
                     recognitionStatus = RecognitionStatus.MANUAL_ENTRY,
                     confidence = 1.0f
                 )
+                val durationMs = System.currentTimeMillis() - startedAt
+                if (reqSeq != ObservationForegroundService.sharedRequestSeq.get()) return@launch
+
+                val cardSummary = withContext(Dispatchers.IO) { cardRoundStore.summary() }
+                ObservationForegroundService.updateState { current ->
+                    if (snapshot != null) {
+                        val nextDecision = SmartAiCoordinator.decideOrPreserveLock(
+                            currentLock = SmartOverlayDecision(targetRoundNumber = newRounds + 1),
+                            nextRoundNumber = newRounds + 1,
+                            observationStatus = current.observationStatus,
+                            gameplayPhase = GameplayPhase.BETTING_OR_IDLE,
+                            analysis = snapshot,
+                            cardSummary = cardSummary
+                        )
+                        current.copy(
+                            isConnectedToEngine = true,
+                            stats = current.stats.copy(
+                                experimentalDragonEstimate = snapshot.dragonModelShare,
+                                experimentalTigerEstimate = snapshot.tigerModelShare,
+                                experimentalTieEstimate = snapshot.tieModelShare,
+                                estimateSampleExplanation = snapshot.disclaimer,
+                                isEvidenceLimited = snapshot.isEvidenceLimited
+                            ),
+                            latestAnalysisSnapshot = snapshot,
+                            smartDecision = nextDecision,
+                            analysisStatus = AnalysisStatus.READY_WAITING_FOR_TIMING,
+                            lastAnalysisDurationMs = durationMs,
+                            analysisDisclaimer = "${snapshot.disclaimer} Completed in ${durationMs} ms."
+                        )
+                    } else {
+                        current.copy(
+                            isConnectedToEngine = false,
+                            smartDecision = SmartOverlayDecision(
+                                targetRoundNumber = newRounds + 1,
+                                isWaiting = true,
+                                isLocked = false,
+                                reason = "WAITING FOR SUFFICIENT DATA"
+                            ),
+                            analysisStatus = AnalysisStatus.DELAYED,
+                            lastAnalysisDurationMs = durationMs,
+                            analysisDisclaimer = "No fresh analysis result returned."
+                        )
+                    }
+                }
             }
         }
 
@@ -199,31 +454,69 @@ class FloatingOverlayService : Service() {
             recordManualOutcome(Outcome.TIE)
         }
 
-        // Pause / Resume Observation
         overlayView?.findViewById<Button>(R.id.btn_overlay_pause_resume)?.setOnClickListener {
             val state = ObservationForegroundService.observationState.value
             when (state.observationStatus) {
+                ObservationStatus.STOPPED -> {
+                    val launchIntent = Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        putExtra(MainActivity.EXTRA_AUTO_START_OBSERVATION, true)
+                    }
+                    startActivity(launchIntent)
+                }
                 ObservationStatus.OBSERVING -> {
-                    ObservationForegroundService.updateState { it.copy(observationStatus = ObservationStatus.PAUSED) }
+                    startService(Intent(this, ObservationForegroundService::class.java).apply {
+                        action = ObservationForegroundService.ACTION_PAUSE
+                    })
                 }
                 ObservationStatus.PAUSED -> {
-                    ObservationForegroundService.updateState { it.copy(observationStatus = ObservationStatus.OBSERVING) }
-                }
-                ObservationStatus.STOPPED -> {
-                    // Requires media projection start from Activity if not running
+                    startService(Intent(this, ObservationForegroundService::class.java).apply {
+                        action = ObservationForegroundService.ACTION_RESUME
+                    })
                 }
             }
         }
 
-        // Undo Last Entry
         overlayView?.findViewById<Button>(R.id.btn_overlay_undo)?.setOnClickListener {
             val state = ObservationForegroundService.observationState.value
+            val reqSeq = ObservationForegroundService.sharedRequestSeq.incrementAndGet()
             scope.launch {
-                apiClient.undoLastRound(state.activeSessionId)
+                apiClient.updateBaseUrl(state.backendUrl)
+                val hydration = apiClient.undoLastRoundWithSnapshot(state.activeSessionId)
+                    ?: return@launch
+                if (reqSeq != ObservationForegroundService.sharedRequestSeq.get()) return@launch
+                val cardSummary = withContext(Dispatchers.IO) { cardRoundStore.summary() }
+                ObservationForegroundService.updateState { cur ->
+                    val stats = SessionHistoryMapper.toSessionStats(hydration.rounds, hydration.analysis)
+                    val recomputedDecision = SmartAiCoordinator.decideOrPreserveLock(
+                        currentLock = SmartOverlayDecision(targetRoundNumber = hydration.rounds.size + 1),
+                        nextRoundNumber = hydration.rounds.size + 1,
+                        observationStatus = cur.observationStatus,
+                        gameplayPhase = GameplayPhase.BETTING_OR_IDLE,
+                        analysis = hydration.analysis,
+                        cardSummary = cardSummary
+                    )
+                    val lastRound = hydration.rounds.lastOrNull()
+                    cur.copy(
+                        isConnectedToEngine = true,
+                        totalRoundsObserved = hydration.rounds.size,
+                        lastDetectedOutcome = lastRound?.outcome,
+                        lastAutoRecordedOutcome = lastRound?.outcome,
+                        lastDetectionStatus = lastRound?.recognitionStatus ?: RecognitionStatus.INSUFFICIENT_DATA,
+                        lastDetectionRawText = lastRound?.let { "R#${it.roundNumber}: ${it.outcome.name}" } ?: "",
+                        stats = stats,
+                        latestAnalysisSnapshot = hydration.analysis,
+                        smartDecision = recomputedDecision,
+                        analysisStatus = if (hydration.analysis != null) {
+                            AnalysisStatus.READY_WAITING_FOR_TIMING
+                        } else {
+                            AnalysisStatus.WAITING_FOR_DATA
+                        }
+                    )
+                }
             }
         }
 
-        // Stop Observation
         overlayView?.findViewById<Button>(R.id.btn_overlay_stop)?.setOnClickListener {
             val stopIntent = Intent(this, ObservationForegroundService::class.java).apply {
                 action = ObservationForegroundService.ACTION_STOP
@@ -231,7 +524,81 @@ class FloatingOverlayService : Service() {
             startService(stopIntent)
         }
 
-        windowManager?.addView(overlayView, params)
+        val attached = runCatching {
+            windowManager?.addView(overlayView, params)
+            touchPillView?.visibility = if (initialTouchThrough) View.VISIBLE else View.GONE
+            windowManager?.addView(touchPillView, pillParams)
+            true
+        }.getOrElse {
+            overlayView?.let { v -> runCatching { windowManager?.removeViewImmediate(v) } }
+            touchPillView?.let { v -> runCatching { windowManager?.removeViewImmediate(v) } }
+            overlayView = null
+            touchPillView = null
+            false
+        }
+        return attached
+    }
+
+    private fun applyTouchThroughMode(enabled: Boolean) {
+        val spec = OverlayLayoutPolicy.resolveWindowTouchSpec(enabled)
+        overlayParams?.let { params ->
+            params.flags = spec.flags
+            params.alpha = spec.alpha
+            overlayView?.let { view ->
+                if (view.isAttachedToWindow) {
+                    runCatching { windowManager?.updateViewLayout(view, params) }
+                }
+            }
+        }
+        touchPillView?.visibility = if (enabled) View.VISIBLE else View.GONE
+        ObservationForegroundService.updateState { it.copy(isTouchThroughEnabled = enabled) }
+    }
+
+    private fun setMinimizedState(minimized: Boolean) {
+        val contentContainer = overlayView?.findViewById<LinearLayout>(R.id.ll_overlay_content)
+        val miniBar = overlayView?.findViewById<LinearLayout>(R.id.ll_overlay_minimized_bar)
+        contentContainer?.visibility = if (minimized) View.GONE else View.VISIBLE
+        miniBar?.visibility = if (minimized) View.VISIBLE else View.GONE
+        ObservationForegroundService.updateState { it.copy(isOverlayMinimized = minimized) }
+        overlayView?.post { reclampOverlayWindows() }
+    }
+
+    private fun reclampOverlayWindows() {
+        val metrics = resources.displayMetrics
+        overlayView?.let { view ->
+            val params = overlayParams ?: return@let
+            if (!view.isAttachedToWindow) return@let
+            val viewW = view.width.takeIf { it > 0 } ?: OverlayLayoutPolicy.dpToPx(220, metrics.density)
+            val viewH = view.height.takeIf { it > 0 } ?: OverlayLayoutPolicy.dpToPx(200, metrics.density)
+            val clamped = OverlayLayoutPolicy.clampPosition(
+                x = params.x,
+                y = params.y,
+                viewWidthPx = viewW,
+                viewHeightPx = viewH,
+                screenWidthPx = metrics.widthPixels,
+                screenHeightPx = metrics.heightPixels
+            )
+            params.x = clamped.x
+            params.y = clamped.y
+            windowManager?.updateViewLayout(view, params)
+        }
+        touchPillView?.let { view ->
+            val params = touchPillParams ?: return@let
+            if (!view.isAttachedToWindow) return@let
+            val viewW = view.width.takeIf { it > 0 } ?: OverlayLayoutPolicy.dpToPx(170, metrics.density)
+            val viewH = view.height.takeIf { it > 0 } ?: OverlayLayoutPolicy.dpToPx(32, metrics.density)
+            val clamped = OverlayLayoutPolicy.clampPosition(
+                x = params.x,
+                y = params.y,
+                viewWidthPx = viewW,
+                viewHeightPx = viewH,
+                screenWidthPx = metrics.widthPixels,
+                screenHeightPx = metrics.heightPixels
+            )
+            params.x = clamped.x
+            params.y = clamped.y
+            windowManager?.updateViewLayout(view, params)
+        }
     }
 
     private fun observeCompanionState() {
@@ -240,87 +607,118 @@ class FloatingOverlayService : Service() {
                 overlayView?.let { view ->
                     val statusText = view.findViewById<TextView>(R.id.tv_overlay_status)
                     val learningBadge = view.findViewById<TextView>(R.id.tv_overlay_learning_badge)
-                    val roundText = view.findViewById<TextView>(R.id.tv_overlay_round)
-                    val countsText = view.findViewById<TextView>(R.id.tv_overlay_counts)
-                    val streakText = view.findViewById<TextView>(R.id.tv_overlay_streak)
-                    val resultText = view.findViewById<TextView>(R.id.tv_overlay_last_result)
+                    val stageText = view.findViewById<TextView>(R.id.tv_overlay_pipeline_stage)
                     val pauseResumeBtn = view.findViewById<Button>(R.id.btn_overlay_pause_resume)
                     val miniSummary = view.findViewById<TextView>(R.id.tv_overlay_mini_summary)
+                    val contentContainer = view.findViewById<LinearLayout>(R.id.ll_overlay_content)
+                    val miniBar = view.findViewById<LinearLayout>(R.id.ll_overlay_minimized_bar)
 
-                    // Estimate fields
                     val estimateHeader = view.findViewById<TextView>(R.id.tv_overlay_estimate_header)
+                    val predictionIcon = view.findViewById<ImageView>(R.id.iv_overlay_prediction_icon)
                     val estimateText = view.findViewById<TextView>(R.id.tv_overlay_estimate_text)
-                    val estimateDisclaimer = view.findViewById<TextView>(R.id.tv_overlay_estimate_disclaimer)
 
-                    // 1. Observation Status
+                    contentContainer.visibility = if (state.isOverlayMinimized) View.GONE else View.VISIBLE
+                    miniBar.visibility = if (state.isOverlayMinimized) View.VISIBLE else View.GONE
+                    touchPillView?.visibility = if (state.isTouchThroughEnabled) View.VISIBLE else View.GONE
+
                     statusText.text = when (state.observationStatus) {
-                        ObservationStatus.OBSERVING -> "OBSERVING: ON"
-                        ObservationStatus.PAUSED -> "OBSERVING: PAUSED"
-                        ObservationStatus.STOPPED -> "OBSERVING: OFF"
+                        ObservationStatus.OBSERVING -> if (state.isGameplayScreenDetected) {
+                            "OBS: LIVE"
+                        } else {
+                            "OBS: ON"
+                        }
+                        ObservationStatus.PAUSED -> "OBS: PAUSED"
+                        ObservationStatus.STOPPED -> "OBS: OFF"
                     }
-                    pauseResumeBtn.text = if (state.observationStatus == ObservationStatus.PAUSED) "RESUME" else "PAUSE"
+                    pauseResumeBtn.text = OverlayLayoutPolicy.resolvePrimaryObservationActionLabel(state.observationStatus)
 
-                    // 2. Learning Mode State
                     if (state.learningMode.isEnabled) {
-                        learningBadge.text = "LEARN: ON (${state.learningMode.totalElapsedMinutes}/30m)"
+                        learningBadge.text = "LEARN: ON"
                         learningBadge.setTextColor(0xFF38BDF8.toInt())
                     } else {
                         learningBadge.text = "LEARN: OFF"
                         learningBadge.setTextColor(0xFF94A3B8.toInt())
                     }
 
-                    // 3. Round Counts & Percentages
-                    val stats = state.stats
                     val rounds = state.totalRoundsObserved
-                    roundText.text = "Round #${rounds} | D:${stats.dragonCount} T:${stats.tigerCount} E:${stats.tieCount}"
-                    countsText.text = "D: ${stats.dragonPct.toInt()}%  T: ${stats.tigerPct.toInt()}%  E: ${stats.tiePct.toInt()}%"
+                    val decision = state.smartDecision
+                    val (predictedOutcome, compactLabel) = OverlayLayoutPolicy.formatCompactPrediction(decision)
+                    val emojiLabel = SmartAiCoordinator.formatDisplayLabel(decision)
+                    val isScreenUnreadable = state.observationStatus == ObservationStatus.OBSERVING &&
+                        !state.isGameplayScreenDetected &&
+                        (state.lastDetectionRawText == "GAME_NOT_RECOGNIZED" ||
+                            state.lastDetectionRawText == "OCR processing failed")
 
-                    val streakOutcome = stats.currentStreakOutcome?.name?.take(1) ?: "—"
-                    streakText.text = "Streak: $streakOutcome × ${stats.currentStreakCount}"
-
-                    // 4. Last Detected Outcome
-                    resultText.text = when (state.lastDetectionStatus) {
-                        RecognitionStatus.CONFIRMED -> state.lastDetectedOutcome?.name ?: "—"
-                        RecognitionStatus.INSUFFICIENT_DATA -> "INSUFFICIENT DATA"
-                        RecognitionStatus.MANUAL_ENTRY -> "MANUAL: ${state.lastDetectedOutcome?.name ?: "—"}"
-                    }
-
-                    // 5. Smart Estimates (Strictly Suppressed During Learning Mode)
-                    if (state.learningMode.isEnabled) {
-                        estimateHeader.text = "LEARNING MODE ACTIVE"
-                        estimateText.text = "Directional suggestions suppressed (${state.learningMode.totalElapsedMinutes}m elapsed)"
-                        estimateText.setTextColor(0xFF94A3B8.toInt())
-                        estimateDisclaimer.text = "Analysis runs silently. Minimum learning duration: 30 minutes."
+                    if (state.analysisStatus == AnalysisStatus.THINKING && decision.isWaiting) {
+                        estimateHeader.text = "NEXT ROUND · R#${rounds + 1}"
+                        predictionIcon.setImageResource(R.drawable.ic_ai_waiting)
+                        estimateText.text = "ANALYSING..."
+                        estimateText.setTextColor(0xFF38BDF8.toInt())
+                        stageText.text = "Analysing available information"
                     } else {
-                        estimateHeader.text = "EXPERIMENTAL ESTIMATE (UNCERTAIN)"
-                        if (rounds < 5) {
-                            estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
-                            estimateText.setTextColor(0xFF94A3B8.toInt())
-                            estimateDisclaimer.text = "Sample size too small. Past sequences cannot guarantee future outcomes."
-                        } else {
-                            val dEst = stats.experimentalDragonEstimate ?: stats.dragonPct
-                            val tEst = stats.experimentalTigerEstimate ?: stats.tigerPct
-                            val eEst = stats.experimentalTieEstimate ?: stats.tiePct
-                            estimateText.text = "D: ${dEst.toInt()}% | T: ${tEst.toInt()}% | Tie: ${eEst.toInt()}%"
-                            estimateText.setTextColor(0xFF38BDF8.toInt())
-                            estimateDisclaimer.text = "Empirical signal only. Historical frequencies cannot guarantee future outcomes."
+                        estimateHeader.text = "NEXT ROUND · R#${decision.targetRoundNumber}"
+                        predictionIcon.setImageResource(
+                            when (predictedOutcome) {
+                                Outcome.DRAGON -> R.drawable.ic_dragon_badge
+                                Outcome.TIGER -> R.drawable.ic_tiger_badge
+                                Outcome.TIE -> R.drawable.ic_tie_badge
+                                null -> R.drawable.ic_ai_waiting
+                            }
+                        )
+                        estimateText.text = when {
+                            predictedOutcome != null -> emojiLabel
+                            isScreenUnreadable -> "Insufficient recognition"
+                            else -> "Insufficient evidence"
+                        }
+                        estimateText.setTextColor(
+                            when (predictedOutcome) {
+                                Outcome.DRAGON -> 0xFF60A5FA.toInt()
+                                Outcome.TIGER -> 0xFFFBBF24.toInt()
+                                Outcome.TIE -> 0xFF34D399.toInt()
+                                null -> if (isScreenUnreadable) 0xFFFCA5A5.toInt() else 0xFFE2E8F0.toInt()
+                            }
+                        )
+                        stageText.text = when {
+                            predictedOutcome != null -> "Synced · ${rounds} rounds"
+                            isScreenUnreadable -> "Screen cannot be read — open Dragon vs Tiger table"
+                            else -> state.pipelineStatusMessage.ifBlank { compactLabel }
                         }
                     }
+                    stageText.setTextColor(
+                        when {
+                            isScreenUnreadable && predictedOutcome == null -> 0xFFFCA5A5.toInt()
+                            state.pipelineStage == PipelineStage.PREDICTION_READY -> 0xFF6EE7B7.toInt()
+                            state.pipelineStage == PipelineStage.ANALYSING -> 0xFF7DD3FC.toInt()
+                            state.pipelineStage == PipelineStage.PREDICTION_UNAVAILABLE -> 0xFFFCA5A5.toInt()
+                            else -> 0xFF94A3B8.toInt()
+                        }
+                    )
 
-                    // 6. Minimized summary
-                    miniSummary.text = "AI GDT · R#$rounds · D:${stats.dragonCount} T:${stats.tigerCount}"
+                    miniSummary.text = when {
+                        predictedOutcome != null -> emojiLabel
+                        isScreenUnreadable -> "INSUFFICIENT RECOGNITION"
+                        else -> "INSUFFICIENT EVIDENCE"
+                    }
                 }
             }
         }
     }
 
     override fun onDestroy() {
+        unregisterComponentCallbacks(configCallback)
         stateCollectJob?.cancel()
+        scope.cancel()
         if (overlayView != null) {
-            windowManager?.removeView(overlayView)
+            runCatching { windowManager?.removeView(overlayView) }
             overlayView = null
         }
-        ObservationForegroundService.updateState { it.copy(isOverlayShowing = false) }
+        if (touchPillView != null) {
+            runCatching { windowManager?.removeView(touchPillView) }
+            touchPillView = null
+        }
+        ObservationForegroundService.updateState {
+            it.copy(isOverlayShowing = false, isTouchThroughEnabled = false)
+        }
         super.onDestroy()
     }
 }
