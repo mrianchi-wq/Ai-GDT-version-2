@@ -668,7 +668,7 @@ class FloatingOverlayService : Service() {
                     val tigerShare = snapshot?.tigerModelShare ?: decision.tigerPct
                     val hasModelShares = snapshot != null || decision.roundsAnalyzed > 0
                     fun percentLabel(value: Float): String =
-                        if (hasModelShares && value.isFinite() && value >= 0f) "${value.coerceIn(0f, 100f).roundToInt()}%" else "—%"
+                        if (hasModelShares && value.isFinite() && value >= 0f) "${(value.coerceIn(0f, 100f) + 0.5f).toInt()}%" else "—%"
                     dragonPctText.text = percentLabel(dragonShare)
                     tiePctText.text = percentLabel(tieShare)
                     tigerPctText.text = percentLabel(tigerShare)
