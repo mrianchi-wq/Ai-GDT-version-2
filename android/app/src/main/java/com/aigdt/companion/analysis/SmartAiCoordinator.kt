@@ -173,9 +173,9 @@ object SmartAiCoordinator {
             return "WAITING FOR SUFFICIENT DATA"
         }
         return when (decision.outcome) {
-            Outcome.DRAGON -> "🐉 DRAGON · ${decision.evidencePct}%"
-            Outcome.TIGER -> "🐅 TIGER · ${decision.evidencePct}%"
-            Outcome.TIE -> "🟰 TIE · ${decision.evidencePct}%"
+            Outcome.DRAGON -> "🐉 D · ${decision.evidencePct}%"
+            Outcome.TIGER -> "🐅 T · ${decision.evidencePct}%"
+            Outcome.TIE -> "🤝 = · ${decision.evidencePct}%"
         }
     }
 
