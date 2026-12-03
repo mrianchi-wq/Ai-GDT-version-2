@@ -263,10 +263,10 @@ class FloatingOverlayService : Service() {
                         learningModeActive = state.learningMode.isEnabled,
                         stats = state.stats
                     )
-                    smartStatus.text = if (decision.isWaiting) "SMART AI • WAIT" else "SMART AI • ACTIVE SIGNAL"
-                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "🐉 DRAGON\n${decision.displayedPercent}% HISTORICAL" else ""
-                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "🐅 TIGER\n${decision.displayedPercent}% HISTORICAL" else ""
-                    smartTie.text = if (decision.outcome == Outcome.TIE) "⚖ TIE\n${decision.displayedPercent}% HISTORICAL" else ""
+                    smartStatus.text = if (decision.isWaiting) "NEXT ROUND • WAIT" else "NEXT ROUND • SUGGESTION READY"
+                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "NEXT ROUND LEAN\n🐉 DRAGON · ${decision.displayedPercent}% HISTORICAL SHARE" else ""
+                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "NEXT ROUND LEAN\n🐅 TIGER · ${decision.displayedPercent}% HISTORICAL SHARE" else ""
+                    smartTie.text = if (decision.outcome == Outcome.TIE) "NEXT ROUND LEAN\n⚖ TIE · ${decision.displayedPercent}% HISTORICAL SHARE" else ""
                     val highlight = when (decision.outcome) {
                         Outcome.DRAGON -> smartDragon
                         Outcome.TIGER -> smartTiger
@@ -352,7 +352,8 @@ class FloatingOverlayService : Service() {
                     }
 
                     // 6. Minimized summary
-                    miniSummary.text = "AI GDT · R#$rounds · D:${stats.dragonCount} T:${stats.tigerCount}"
+                    val miniSignal = if (decision.isWaiting) "WAIT" else "NEXT ${decision.outcome?.name ?: "WAIT"}"
+                    miniSummary.text = "AI GDT · R#$rounds · $miniSignal"
                 }
             }
         }
