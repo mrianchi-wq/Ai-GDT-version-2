@@ -75,7 +75,7 @@ class OverlayLayoutPolicyTest {
             )
         )
         assertEquals(
-            Outcome.DRAGON to "🐉 DRAGON · TOP SHARE 52%",
+            Outcome.DRAGON to "🐉 D · TOP SHARE 52%",
             OverlayLayoutPolicy.formatProvisionalPrediction(analysis, eligible = true)
         )
     }
@@ -100,6 +100,6 @@ class OverlayLayoutPolicyTest {
         )
         val (tigerOutcome, tigerLabel) = OverlayLayoutPolicy.formatCompactPrediction(lockedTiger)
         assertEquals(Outcome.TIGER, tigerOutcome)
-        assertEquals("TIGER · 61%", tigerLabel)
+        assertEquals("T · 61%", tigerLabel)
     }
 }
