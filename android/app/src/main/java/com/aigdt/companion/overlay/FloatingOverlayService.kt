@@ -646,18 +646,38 @@ class FloatingOverlayService : Service() {
                     }
 
                     val decision = state.smartDecision
-                    val (predictedOutcome, _) = OverlayLayoutPolicy.formatCompactPrediction(decision)
-                    val emojiLabel = SmartAiCoordinator.formatDisplayLabel(decision)
+                    val (lockedOutcome, _) = OverlayLayoutPolicy.formatCompactPrediction(decision)
                     val isScreenUnreadable = state.observationStatus == ObservationStatus.OBSERVING &&
                         !state.isGameplayScreenDetected &&
                         (state.lastDetectionRawText == "GAME_NOT_RECOGNIZED" ||
                             state.lastDetectionRawText == "OCR processing failed")
 
-                    // Show exactly one selected side and its own confidence score.
-                    // Dragon/Tiger/Tie confidence is independent evidence, not a forced
-                    // three-way percentage split.
-                    val hasSelection = predictedOutcome != null && decision.evidencePct != null
-                    val selectedPct = if (hasSelection) "${decision.evidencePct}%" else ""
+                    // Prefer the coordinator's pre-result lock. If the lock has not yet
+                    // arrived but the live table is in its betting phase, surface the
+                    // strongest available model side instead of leaving the prediction
+                    // area blank. This fallback is display-only; it never changes or
+                    // fabricates the coordinator's locked decision.
+                    val isLivePreResult = state.observationStatus == ObservationStatus.OBSERVING &&
+                        state.isGameplayScreenDetected &&
+                        state.gameplayPhase == GameplayPhase.BETTING_OR_IDLE
+                    val provisional = if (lockedOutcome == null) {
+                        OverlayLayoutPolicy.formatProvisionalPrediction(
+                            analysis = state.latestAnalysisSnapshot,
+                            eligible = isLivePreResult
+                        )
+                    } else null
+                    val predictedOutcome = lockedOutcome ?: provisional?.first
+                    val selectedPctValue = when {
+                        lockedOutcome != null -> decision.evidencePct
+                        provisional != null -> when (provisional.first) {
+                            Outcome.DRAGON -> state.latestAnalysisSnapshot?.dragonModelShare?.roundToInt()
+                            Outcome.TIGER -> state.latestAnalysisSnapshot?.tigerModelShare?.roundToInt()
+                            Outcome.TIE -> state.latestAnalysisSnapshot?.tieModelShare?.roundToInt()
+                        }?.coerceIn(1, 85)
+                        else -> null
+                    }
+                    val hasSelection = predictedOutcome != null && selectedPctValue != null
+                    val selectedPct = if (hasSelection) "${selectedPctValue}%" else ""
                     val dragonGroup = dragonImage.parent as? View
                     val tieGroup = tieImage.parent as? View
                     val tigerGroup = tigerImage.parent as? View
@@ -673,11 +693,19 @@ class FloatingOverlayService : Service() {
                         Outcome.TIE -> tiePctText.text = selectedPct
                         null -> Unit
                     }
-                    val displayLabel = if (hasSelection) emojiLabel else null
+                    val displayLabel = if (hasSelection) {
+                        when (predictedOutcome) {
+                            Outcome.DRAGON -> "🐉 D · ${selectedPctValue}%"
+                            Outcome.TIGER -> "🐅 T · ${selectedPctValue}%"
+                            Outcome.TIE -> "🤝 = · ${selectedPctValue}%"
+                            null -> null
+                        }
+                    } else null
 
                     estimateHeader.text = "ADVANCE RESULT · NEXT ROUND R#${decision.targetRoundNumber}"
                     stageText.text = when {
-                        hasSelection -> "PRE-RESULT SIDE SELECTED · ${decision.roundsAnalyzed} rounds analysed"
+                        lockedOutcome != null -> "PRE-RESULT PREDICTION LOCKED · ${decision.roundsAnalyzed} rounds analysed"
+                        provisional != null -> "AI SELECTED TOP SIDE · LIVE PRE-RESULT ANALYSIS"
                         isScreenUnreadable -> "Screen cannot be read — open Dragon vs Tiger table"
                         state.analysisStatus == AnalysisStatus.THINKING -> "Analysing available information"
                         else -> state.pipelineStatusMessage.ifBlank { "Waiting for a supported side selection" }
