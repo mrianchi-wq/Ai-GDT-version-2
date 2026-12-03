@@ -14,7 +14,10 @@ object PredictionPerformanceTracker {
         priorPerformance: PredictionPerformance,
         verifiedOutcome: Outcome
     ): PredictionPerformance {
-        val lockedPrediction = SmartPredictionEngine.estimate(priorStats).strongest
+        val priorEstimate = SmartPredictionEngine.estimate(priorStats)
+        // Never score a signal before the same evidence threshold required by the overlay.
+        val lockedPrediction = priorEstimate.strongest
+            ?.takeIf { priorEstimate.isEvidenceSufficient }
             ?: return priorPerformance.copy(
                 lastPrediction = null,
                 lastActualOutcome = verifiedOutcome
