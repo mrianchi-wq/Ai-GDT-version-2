@@ -64,7 +64,9 @@ class AiGdtDataEngineClient(
                 .url("$baseUrl/api/sessions/$sessionId")
                 .get()
                 .build()
-            client.newCall(request).execute().use { response ->
+            val call = client.newCall(request)
+            call.timeout().timeout(4, TimeUnit.SECONDS)
+            call.execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
                 val body = response.body?.string() ?: return@withContext null
                 val root = JsonParser.parseString(body).asJsonObject
