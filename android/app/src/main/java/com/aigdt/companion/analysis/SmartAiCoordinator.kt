@@ -17,8 +17,9 @@ import kotlin.math.roundToInt
  * 1. Decisions target upcoming [nextRoundNumber] and lock BEFORE cards/result are revealed.
  * 2. Once locked for [nextRoundNumber], the decision never changes or peaks at live cards.
  * 3. If cards are already visible without a prior lock, refuse post-hoc prediction and wait.
- * 4. If evidence is insufficient (< 5 rounds) or balanced/conflicted without clear edge,
- *    abstain with "WAITING FOR SUFFICIENT DATA" rather than inventing predictions.
+ * 4. Autonomous analysis runs from the first observed frame. A pre-result estimate is
+ *    withheld until at least 5 verified rounds exist and the evidence supports a clear edge.
+ *    This is an evidence threshold, not a delay before the AI starts thinking.
  * 5. Evidence percentages are calibrated model shares capped strictly below 100% (max 85%).
  */
 object SmartAiCoordinator {
@@ -83,7 +84,7 @@ object SmartAiCoordinator {
                 roundsAnalyzed = analysis.roundsAnalyzed,
                 analyticalStrength = analysis.analyticalStrength,
                 isConflicted = analysis.isConflicted,
-                reason = "Need $MIN_ROUNDS_FOR_SIGNAL+ verified rounds (${analysis.roundsAnalyzed} recorded)"
+                reason = "Autonomous analysis active from startup; collecting verified rounds (${analysis.roundsAnalyzed}/$MIN_ROUNDS_FOR_SIGNAL)"
             )
         }
 
