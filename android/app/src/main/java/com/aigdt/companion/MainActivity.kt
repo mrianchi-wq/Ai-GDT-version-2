@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aigdt.companion.analysis.SmartAiCoordinator
+import com.aigdt.companion.analysis.PredictionPerformanceTracker
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
