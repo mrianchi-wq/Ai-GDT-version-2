@@ -224,7 +224,7 @@
                 android:id="@+id/tv_smart_ai_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="SCREEN OCR ACTIVE • WAITING FOR VERIFIED HISTORY"
+                android:text="SCREEN OCR • HISTORY-BASED SIGNALS"
                 android:textColor="#CBD5E1"
                 android:textSize="8sp"
                 android:layout_marginTop="2dp" />
