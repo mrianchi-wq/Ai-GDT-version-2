@@ -113,13 +113,18 @@ class ObservationForegroundService : LifecycleService() {
                         current.copy(activeSessionId = sessionId, backendUrl = backendUrl)
                     }
                 }
-                restoreSessionHistory(sessionId)
+                startForeground(NOTIFICATION_ID, buildNotification("Active — Restoring Session History"))
 
-                startForeground(NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"))
-
-                if (resultCode != 0 && dataIntent != null) {
-                    roundTransitionGate.reset()
-                    initMediaProjection(resultCode, dataIntent)
+                // Restore before starting OCR so the still-visible last result
+                // cannot be mistaken for a brand-new round after a restart.
+                roundTransitionGate.reset()
+                lifecycleScope.launch {
+                    restoreSessionHistory(sessionId)
+                    if (resultCode != 0 && dataIntent != null) {
+                        initMediaProjection(resultCode, dataIntent)
+                    } else {
+                        updateNotification("Ready — Session History Restored")
+                    }
                 }
             }
             ACTION_PAUSE -> {
@@ -143,30 +148,28 @@ class ObservationForegroundService : LifecycleService() {
      * This is the missing bridge that previously left Smart AI at zero rounds
      * after an app/service restart even though the backend retained the history.
      */
-    private fun restoreSessionHistory(sessionId: String) {
-        lifecycleScope.launch {
-            val storedRounds = apiClient.fetchSessionRounds(sessionId) ?: return@launch
-            val summary = SessionHistoryMapper.summarize(storedRounds)
-            var restored = false
-            updateState { current ->
-                if (current.activeSessionId != sessionId || current.totalRoundsObserved != 0) {
-                    current
-                } else {
-                    restored = true
-                    current.copy(
-                        totalRoundsObserved = summary.totalRounds,
-                        stats = summary.stats,
-                        lastDetectedOutcome = summary.lastOutcome,
-                        lastDetectionStatus = summary.lastRecognitionStatus,
-                        lastDetectionConfidence = summary.lastConfidence,
-                        lastDetectionTimestampMs = if (summary.lastOutcome == null) 0L else System.currentTimeMillis()
-                    )
-                }
+    private suspend fun restoreSessionHistory(sessionId: String) {
+        val storedRounds = apiClient.fetchSessionRounds(sessionId) ?: return
+        val summary = SessionHistoryMapper.summarize(storedRounds)
+        var restored = false
+        updateState { current ->
+            if (current.activeSessionId != sessionId || current.totalRoundsObserved != 0) {
+                current
+            } else {
+                restored = true
+                current.copy(
+                    totalRoundsObserved = summary.totalRounds,
+                    stats = summary.stats,
+                    lastDetectedOutcome = summary.lastOutcome,
+                    lastDetectionStatus = summary.lastRecognitionStatus,
+                    lastDetectionConfidence = summary.lastConfidence,
+                    lastDetectionTimestampMs = if (summary.lastOutcome == null) 0L else System.currentTimeMillis()
+                )
             }
-            if (restored) {
-                // Ignore the already-recorded result banner on the first captured frame.
-                roundTransitionGate.seedLastAcceptedOutcome(summary.lastOutcome)
-            }
+        }
+        if (restored) {
+            // Ignore the already-recorded result banner on the first captured frame.
+            roundTransitionGate.seedLastAcceptedOutcome(summary.lastOutcome)
         }
     }
 
