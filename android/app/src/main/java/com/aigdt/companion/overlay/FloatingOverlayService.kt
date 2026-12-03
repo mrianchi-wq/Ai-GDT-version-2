@@ -18,7 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.aigdt.companion.R
 import com.aigdt.companion.analysis.PredictionPerformanceTracker
-import com.aigdt.companion.analysis.SmartPredictionEngine
+import com.aigdt.companion.analysis.SmartAiCoordinator
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
@@ -258,20 +258,24 @@ class FloatingOverlayService : Service() {
                     val smartTiger = view.findViewById<TextView>(R.id.tv_smart_ai_tiger)
                     val smartTie = view.findViewById<TextView>(R.id.tv_smart_ai_tie)
                     val smartReason = view.findViewById<TextView>(R.id.tv_smart_ai_reason)
-                    val smart = SmartPredictionEngine.estimate(state.stats)
-                    smartDragon.text = "🐉 DRAGON\n${smart.dragonPercent}%"
-                    smartTiger.text = "🐅 TIGER\n${smart.tigerPercent}%"
-                    smartTie.text = "⚖ TIE\n${smart.tiePercent}%"
-                    smartStatus.text = if (state.observationStatus == ObservationStatus.OBSERVING) "LIVE OBSERVATION • ${smart.sampleSize} VERIFIED ROUNDS" else "OBSERVATION NOT LIVE • ${smart.sampleSize} VERIFIED ROUNDS"
-                    val highlight = when (smart.strongest) {
+                    val decision = SmartAiCoordinator.decide(
+                        observationStatus = state.observationStatus,
+                        learningModeActive = state.learningMode.isEnabled,
+                        stats = state.stats
+                    )
+                    smartStatus.text = if (decision.isWaiting) "SMART AI • WAIT" else "SMART AI • ACTIVE SIGNAL"
+                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "🐉 DRAGON\\n${decision.displayedPercent}% HISTORICAL" else ""
+                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "🐅 TIGER\\n${decision.displayedPercent}% HISTORICAL" else ""
+                    smartTie.text = if (decision.outcome == Outcome.TIE) "⚖ TIE\\n${decision.displayedPercent}% HISTORICAL" else ""
+                    val highlight = when (decision.outcome) {
                         Outcome.DRAGON -> smartDragon
                         Outcome.TIGER -> smartTiger
                         Outcome.TIE -> smartTie
                         null -> null
                     }
                     listOf(smartDragon, smartTiger, smartTie).forEach { candidate ->
-                        candidate.visibility = if (candidate == highlight) View.VISIBLE else View.GONE
-                        candidate.setBackgroundColor(if (candidate == highlight) 0x3338BDF8 else 0x00000000)
+                        candidate.visibility = if (!decision.isWaiting && candidate == highlight) View.VISIBLE else View.GONE
+                        candidate.setBackgroundColor(if (!decision.isWaiting && candidate == highlight) 0x3338BDF8 else 0x00000000)
                     }
                     val performance = state.predictionPerformance
                     val accuracy = performance.accuracyPercent
@@ -280,7 +284,7 @@ class FloatingOverlayService : Service() {
                     } else {
                         "Pre-result score: ${performance.correctPredictions}/${performance.totalPredictions} correct (${accuracy}%)."
                     }
-                    smartReason.text = smart.explanation + " " + scoreText
+                    smartReason.text = decision.reason + " " + scoreText
 
                     // Estimate fields
                     val estimateHeader = view.findViewById<TextView>(R.id.tv_overlay_estimate_header)
