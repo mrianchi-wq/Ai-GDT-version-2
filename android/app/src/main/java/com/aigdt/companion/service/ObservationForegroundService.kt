@@ -343,6 +343,15 @@ class ObservationForegroundService : LifecycleService() {
                 } ?: continue
 
                 try {
+                    // Smart AI begins autonomous reasoning on the very first captured frame.
+                    // THINKING is a live pipeline state, not a timer or a prediction guarantee.
+                    updateState { cur ->
+                        cur.copy(
+                            analysisStatus = AnalysisStatus.THINKING,
+                            diagnosticMessage = "Autonomous Smart AI inspecting live gameplay..."
+                        )
+                    }
+
                     val observationResult = withContext(Dispatchers.Default) {
                         recognitionEngine.analyzeFrame(capturedBitmap)
                     }
@@ -377,7 +386,19 @@ class ObservationForegroundService : LifecycleService() {
                             lastDetectionRawText = observationResult.rawText,
                             lastDetectionTimestampMs = System.currentTimeMillis(),
                             smartDecision = nextDecision,
-                            diagnosticMessage = diag
+                            // Keep analysing from startup; only the strength of a displayed
+                            // pre-result estimate is gated by verified evidence.
+                            analysisStatus = if (isGameScreen && cur.latestAnalysisSnapshot != null) {
+                                AnalysisStatus.READY_WAITING_FOR_TIMING
+                            } else {
+                                AnalysisStatus.WAITING_FOR_DATA
+                            },
+                            diagnosticMessage = if (isGameScreen && nextDecision.isWaiting) {
+                                "Autonomous analysis active · " + observationResult.historyTokens.size +
+                                    " visible history tokens · gathering verified evidence"
+                            } else {
+                                diag
+                            }
                         )
                     }
 
