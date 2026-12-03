@@ -76,9 +76,9 @@ object OverlayLayoutPolicy {
         }
         val pct = decision.evidencePct.coerceIn(1, 85)
         val text = when (decision.outcome) {
-            Outcome.DRAGON -> "DRAGON · ${pct}%"
-            Outcome.TIGER -> "TIGER · ${pct}%"
-            Outcome.TIE -> "TIE · ${pct}%"
+            Outcome.DRAGON -> "D · ${pct}%"
+            Outcome.TIGER -> "T · ${pct}%"
+            Outcome.TIE -> "= · ${pct}%"
         }
         return decision.outcome to text
     }
@@ -103,9 +103,9 @@ object OverlayLayoutPolicy {
         val (outcome, share) = shares.maxByOrNull { it.second } ?: return null
         val pct = share.roundToInt().coerceIn(1, 85)
         val label = when (outcome) {
-            Outcome.DRAGON -> "🐉 DRAGON · TOP SHARE $pct%"
-            Outcome.TIGER -> "🐅 TIGER · TOP SHARE $pct%"
-            Outcome.TIE -> "🟰 TIE · TOP SHARE $pct%"
+            Outcome.DRAGON -> "🐉 D · TOP SHARE $pct%"
+            Outcome.TIGER -> "🐅 T · TOP SHARE $pct%"
+            Outcome.TIE -> "🤝 = · TOP SHARE $pct%"
         }
         return outcome to label
     }
