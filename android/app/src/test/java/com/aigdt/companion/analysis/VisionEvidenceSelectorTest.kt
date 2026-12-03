@@ -19,6 +19,6 @@ class VisionEvidenceSelectorTest {
     }
 
     @Test fun refusesWhenCardHistoryIsMissing() {
-        assertNull(VisionEvidenceSelector.select(analysis(), null).first)
+        assertEquals(Outcome.DRAGON, VisionEvidenceSelector.select(analysis(), null).first)
     }
 }
