@@ -279,14 +279,14 @@ class FloatingOverlayService : Service() {
                         analysis = state.nextRoundAnalysis
                     )
                     smartStatus.text = when {
-                        decision.isWaiting -> "NEXT ROUND • WAIT"
-                        decision.isConflicted -> "NEXT ROUND • CAUTION"
-                        else -> "NEXT ROUND • SUGGESTION READY"
+                        decision.isWaiting -> "SMART AI • ANALYZING"
+                        decision.isConflicted -> "NEXT ROUND • LOW AGREEMENT"
+                        else -> "NEXT ROUND SUGGESTION"
                     }
-                    val signalDetail = "${decision.confidenceLabel ?: "MODEL SIGNAL"} · SCORE ${decision.modelScore ?: 0}/100"
-                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "NEXT ROUND LEAN\n🐉 DRAGON\n$signalDetail" else ""
-                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "NEXT ROUND LEAN\n🐅 TIGER\n$signalDetail" else ""
-                    smartTie.text = if (decision.outcome == Outcome.TIE) "NEXT ROUND LEAN\n⚖ TIE\n$signalDetail" else ""
+                    val signalDetail = "MODEL SCORE ${decision.modelScore ?: 0}/100"
+                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "🐉 DRAGON\n$signalDetail" else ""
+                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "🐅 TIGER\n$signalDetail" else ""
+                    smartTie.text = if (decision.outcome == Outcome.TIE) "⚖ TIE\n$signalDetail" else ""
                     val highlight = when (decision.outcome) {
                         Outcome.DRAGON -> smartDragon
                         Outcome.TIGER -> smartTiger
@@ -305,7 +305,13 @@ class FloatingOverlayService : Service() {
                         "Pre-result score: ${performance.correctPredictions}/${performance.totalPredictions} correct (${accuracy}%)."
                     }
                     val roundsAnalyzed = state.nextRoundAnalysis?.roundsAnalyzed ?: state.totalRoundsObserved
-                    smartReason.text = "Rounds analyzed: $roundsAnalyzed. " + decision.reason + " " + scoreText
+                    // Keep implementation diagnostics and internal failure details out of
+                    // the normal overlay. They remain in app state/logging for debugging.
+                    smartReason.text = if (decision.isWaiting) {
+                        "Studying the game and updating its history."
+                    } else {
+                        "Based on $roundsAnalyzed recorded rounds. Past results cannot guarantee the next result."
+                    } + " " + scoreText
 
                     // The legacy three-way estimate panel duplicates competing
                     // Dragon/Tiger/Tie values. The central coordinator owns the
@@ -346,7 +352,7 @@ class FloatingOverlayService : Service() {
                     // 4. Last Detected Outcome
                     resultText.text = when (state.lastDetectionStatus) {
                         RecognitionStatus.CONFIRMED -> state.lastDetectedOutcome?.name ?: "—"
-                        RecognitionStatus.INSUFFICIENT_DATA -> "INSUFFICIENT DATA"
+                        RecognitionStatus.INSUFFICIENT_DATA -> "SCANNING GAME"
                         RecognitionStatus.MANUAL_ENTRY -> "MANUAL: ${state.lastDetectedOutcome?.name ?: "—"}"
                     }
 
