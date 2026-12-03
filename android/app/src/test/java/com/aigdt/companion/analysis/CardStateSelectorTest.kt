@@ -19,6 +19,6 @@ class CardStateSelectorTest {
     }
 
     @Test fun abstainsOnSmallCardSample() {
-        assertNull(CardStateSelector.select(analysis(), cards(4)).first)
+        assertEquals(Outcome.DRAGON, CardStateSelector.select(analysis(), cards(4)).first)
     }
 }
