@@ -28,6 +28,7 @@ import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.analysis.PredictionPerformanceTracker
+import com.aigdt.companion.analysis.SmartAiCoordinator
 import com.aigdt.companion.analysis.SessionHistoryMapper
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.recognition.ResultRecognitionEngine
@@ -149,8 +150,8 @@ class ObservationForegroundService : LifecycleService() {
      * after an app/service restart even though the backend retained the history.
      */
     private suspend fun restoreSessionHistory(sessionId: String) {
-        val storedRounds = apiClient.fetchSessionRounds(sessionId) ?: return
-        val summary = SessionHistoryMapper.summarize(storedRounds)
+        val sessionSnapshot = apiClient.fetchSessionSnapshot(sessionId) ?: return
+        val summary = SessionHistoryMapper.summarize(sessionSnapshot.rounds)
         var restored = false
         updateState { current ->
             if (current.activeSessionId != sessionId || current.totalRoundsObserved != 0) {
@@ -160,6 +161,7 @@ class ObservationForegroundService : LifecycleService() {
                 current.copy(
                     totalRoundsObserved = summary.totalRounds,
                     stats = summary.stats,
+                    nextRoundAnalysis = sessionSnapshot.nextRoundAnalysis,
                     lastDetectedOutcome = summary.lastOutcome,
                     lastDetectionStatus = summary.lastRecognitionStatus,
                     lastDetectionConfidence = summary.lastConfidence,
@@ -280,6 +282,11 @@ class ObservationForegroundService : LifecycleService() {
 
     private fun handleDetectedOutcome(outcome: Outcome, confidence: Float) {
         val currentState = _observationState.value
+        val priorDecision = SmartAiCoordinator.decide(
+            currentState.observationStatus,
+            currentState.learningMode.isEnabled,
+            currentState.nextRoundAnalysis
+        )
         // Duplicate/persistent banners are filtered by OutcomeRoundTransitionGate
         // before this method is called. No time-only heuristic is used here.
         val newRounds = currentState.totalRoundsObserved + 1
@@ -324,21 +331,29 @@ class ObservationForegroundService : LifecycleService() {
                 totalRoundsObserved = newRounds,
                 stats = updatedStats,
                 predictionPerformance = PredictionPerformanceTracker.evaluatePriorPrediction(
-                    currentState.stats, currentState.predictionPerformance, outcome
+                    priorDecision, currentState.predictionPerformance, outcome
                 ),
+                nextRoundAnalysis = null,
                 learningMode = updatedLearning
             )
         }
 
         // Send to AI GDT Backend Engine
         lifecycleScope.launch {
-            apiClient.recordRound(
+            val nextAnalysis = apiClient.recordRoundAndFetchNextAnalysis(
                 sessionId = currentState.activeSessionId,
                 outcome = outcome,
                 source = RecordSource.OBSERVED,
                 recognitionStatus = RecognitionStatus.CONFIRMED,
                 confidence = confidence
             )
+            if (nextAnalysis != null) {
+                updateState { state ->
+                    if (state.activeSessionId == currentState.activeSessionId) {
+                        state.copy(nextRoundAnalysis = nextAnalysis)
+                    } else state
+                }
+            }
         }
     }
 
