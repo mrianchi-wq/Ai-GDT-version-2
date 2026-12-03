@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.util.DisplayMetrics
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
@@ -125,9 +126,14 @@ class ObservationForegroundService : LifecycleService() {
             }
         }, null)
 
-        val metrics = resources.displayMetrics
-        val width = 720
-        val height = 1280
+        // Capture at the device's real display resolution. A fixed 720x1280
+        // virtual display can crop or distort gameplay on other phone sizes.
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager)
+            .defaultDisplay.getRealMetrics(metrics)
+        val width = metrics.widthPixels.coerceAtLeast(1)
+        val height = metrics.heightPixels.coerceAtLeast(1)
         val density = metrics.densityDpi
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
@@ -174,14 +180,18 @@ class ObservationForegroundService : LifecycleService() {
                         val rowStride = planes[0].rowStride
                         val rowPadding = rowStride - pixelStride * image.width
 
-                        val bitmap = Bitmap.createBitmap(
+                        val paddedBitmap = Bitmap.createBitmap(
                             image.width + rowPadding / pixelStride,
                             image.height,
                             Bitmap.Config.ARGB_8888
                         )
-                        bitmap.copyPixelsFromBuffer(buffer)
+                        paddedBitmap.copyPixelsFromBuffer(buffer)
+                        // Remove ImageReader row padding before OCR so all
+                        // recognition coordinates match the real captured frame.
+                        val bitmap = Bitmap.createBitmap(paddedBitmap, 0, 0, image.width, image.height)
+                        paddedBitmap.recycle()
 
-                        // Analyze frame with ML Kit OCR
+                        // Analyze the exact visible frame with on-device ML Kit OCR.
                         val observationResult = recognitionEngine.analyzeFrame(bitmap)
                         bitmap.recycle()
                         updateState { it.copy(lastRecognizedCards = observationResult.recognizedCards) }
