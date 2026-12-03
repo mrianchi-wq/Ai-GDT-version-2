@@ -160,10 +160,16 @@ class ObservationForegroundService : LifecycleService() {
             } else {
                 val shouldRestoreCounters = current.totalRoundsObserved == 0
                 restored = shouldRestoreCounters
+                val effectiveRoundCount = if (shouldRestoreCounters) summary.totalRounds else current.totalRoundsObserved
+                val incomingAnalysis = sessionSnapshot.nextRoundAnalysis
+                val currentAnalysisRounds = current.nextRoundAnalysis?.roundsAnalyzed ?: -1
+                val analysisIsCurrent = incomingAnalysis != null &&
+                    incomingAnalysis.roundsAnalyzed >= effectiveRoundCount &&
+                    incomingAnalysis.roundsAnalyzed >= currentAnalysisRounds
                 current.copy(
-                    totalRoundsObserved = if (shouldRestoreCounters) summary.totalRounds else current.totalRoundsObserved,
+                    totalRoundsObserved = effectiveRoundCount,
                     stats = if (shouldRestoreCounters) summary.stats else current.stats,
-                    nextRoundAnalysis = sessionSnapshot.nextRoundAnalysis,
+                    nextRoundAnalysis = if (analysisIsCurrent) incomingAnalysis else current.nextRoundAnalysis,
                     lastDetectedOutcome = if (shouldRestoreCounters) summary.lastOutcome else current.lastDetectedOutcome,
                     lastDetectionStatus = if (shouldRestoreCounters) summary.lastRecognitionStatus else current.lastDetectionStatus,
                     lastDetectionConfidence = if (shouldRestoreCounters) summary.lastConfidence else current.lastDetectionConfidence,
@@ -351,7 +357,8 @@ class ObservationForegroundService : LifecycleService() {
             )
             if (nextAnalysis != null) {
                 updateState { state ->
-                    if (state.activeSessionId == currentState.activeSessionId) {
+                    if (state.activeSessionId == currentState.activeSessionId &&
+                        nextAnalysis.roundsAnalyzed >= state.totalRoundsObserved) {
                         state.copy(nextRoundAnalysis = nextAnalysis)
                     } else state
                 }
