@@ -92,7 +92,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     // ML Kit Text Recognition for on-device OCR
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
 
     // Coroutines & Lifecycle
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
