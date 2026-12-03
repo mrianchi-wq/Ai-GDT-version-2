@@ -63,6 +63,18 @@ data class CompanionSessionStats(
     val isEvidenceLimited: Boolean = true
 )
 
+/** Conservative next-round signal shown by the floating companion. */
+data class NextRoundSignal(
+    val suggestedOutcome: Outcome? = null,
+    val dragonPct: Float = 0f,
+    val tigerPct: Float = 0f,
+    val tiePct: Float = 0f,
+    val sampleSize: Int = 0,
+    val transitionSampleSize: Int = 0,
+    val status: String = "COLLECTING",
+    val explanation: String = "Awaiting verified rounds"
+)
+
 /**
  * Learning Mode State:
  * - Minimum duration: 30 minutes (1,800,000 ms)
@@ -102,6 +114,8 @@ data class CompanionObservationState(
     val backendUrl: String = "http://10.0.2.2:3000",
     val isConnectedToEngine: Boolean = false,
     val stats: CompanionSessionStats = CompanionSessionStats(),
+    val recentOutcomes: List<Outcome> = emptyList(),
+    val nextRoundSignal: NextRoundSignal = NextRoundSignal(),
     val learningMode: LearningModeState = LearningModeState()
 ) {
     val isObserving: Boolean
