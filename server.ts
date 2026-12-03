@@ -232,7 +232,7 @@ function loadDatabase(): DatabaseSchema {
       },
       [ownerUserId]: {
         id: ownerUserId,
-        email: OWNER_EMAIL,
+        email: (process.env.AI_GDT_OWNER_EMAIL || 'mrianchi@gmail.com').trim().toLowerCase(),
         displayName: 'Laboratory Owner / Administrator',
         role: 'OWNER_ADMIN',
         createdAt: now,

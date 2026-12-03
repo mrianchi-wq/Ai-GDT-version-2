@@ -1,0 +1,51 @@
+name: AI GDT development server smoke test
+
+on:
+  push:
+    branches:
+      - "fix/**"
+  pull_request:
+    branches:
+      - smart-ai/restore-overlay-core
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dev-server:
+    name: Start API and Vite server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Start development server
+        shell: bash
+        run: |
+          npm run dev > /tmp/ai-gdt-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:3000/api/health > /tmp/ai-gdt-health.json; then
+              cat /tmp/ai-gdt-health.json
+              curl --fail --silent http://127.0.0.1:3000/ > /dev/null
+              echo "Development server and web app responded successfully."
+              exit 0
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "Development server exited before becoming healthy."
+              cat /tmp/ai-gdt-server.log
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Development server did not become healthy within 90 seconds."
+          cat /tmp/ai-gdt-server.log
+          exit 1
