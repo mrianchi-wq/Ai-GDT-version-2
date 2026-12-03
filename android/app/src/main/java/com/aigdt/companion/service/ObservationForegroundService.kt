@@ -347,7 +347,11 @@ class ObservationForegroundService : LifecycleService() {
                         recognitionEngine.analyzeFrame(capturedBitmap)
                     }
 
-                    val isGameScreen = observationResult.rawText != "GAME_NOT_RECOGNIZED"
+                    // OCR failure is not proof that a game is visible. Only a successfully
+                    // classified gameplay phase may arm the prediction pipeline.
+                    val isGameScreen = observationResult.rawText != "GAME_NOT_RECOGNIZED" &&
+                        observationResult.rawText != "OCR processing failed" &&
+                        observationResult.gameplayPhase != GameplayPhase.UNKNOWN
                     val cardSummary = withContext(Dispatchers.IO) { cardRoundStore.summary() }
 
                     updateState { cur ->
@@ -389,8 +393,17 @@ class ObservationForegroundService : LifecycleService() {
                             )
                         }
                     }
-                } catch (_: Exception) {
-                    // Safe skip on transient capture/OCR failure
+                } catch (error: Exception) {
+                    // Keep the observer alive, but expose transient failures instead of
+                    // silently leaving an old "game detected" state on the overlay.
+                    updateState { cur ->
+                        cur.copy(
+                            isGameplayScreenDetected = false,
+                            lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
+                            lastDetectionRawText = "FRAME_ANALYSIS_ERROR",
+                            diagnosticMessage = "Frame analysis failed (${error.javaClass.simpleName}); retrying"
+                        )
+                    }
                 } finally {
                     capturedBitmap.recycle()
                 }
