@@ -39,7 +39,7 @@ jobs:
         run: chmod +x android/gradlew
 
       - name: Run Android unit tests
-        run: ./gradlew -p android --no-daemon testDebugUnitTest
+        run: ./android/gradlew -p android --no-daemon testDebugUnitTest
 
       - name: Assemble debug APK
         run: ./gradlew -p android --no-daemon assembleDebug
