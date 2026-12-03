@@ -34,7 +34,7 @@ internal object HybridReasoningEngine {
         val winner = fused.maxByOrNull { it.value }?.key ?: return null to 0f
         val ranked = fused.values.sortedDescending()
         val margin = (ranked.firstOrNull() ?: 0f) - (ranked.getOrNull(1) ?: 0f)
-        if (margin < 1f && a.isConflicted) return null to 0f
+        if (margin < 2f) return null to 0f
         return winner to (fused.getValue(winner) * 0.78f + margin * 0.22f -
             if (a.isConflicted) 4f else 0f).coerceIn(1f, 85f)
     }
