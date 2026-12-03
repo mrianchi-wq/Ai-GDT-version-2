@@ -58,6 +58,29 @@ data class StoredRound(
     val confidence: Float? = null
 )
 
+/** The backend's existing ten-module next-round analysis, passed through to the overlay. */
+data class NextRoundAnalysisSnapshot(
+    val dragonSignalPct: Float = 0f,
+    val tigerSignalPct: Float = 0f,
+    val tieSignalPct: Float = 0f,
+    val leadingSignal: String = "INSUFFICIENT DATA",
+    val confidenceScore: Float = 0f,
+    val confidenceLabel: String = "INSUFFICIENT DATA",
+    val roundsAnalyzed: Int = 0,
+    val isEvidenceLimited: Boolean = true,
+    val evidenceLimitationNote: String = "Waiting for backend analysis.",
+    val isConflicted: Boolean = false,
+    val conflictPenaltyApplied: Float = 0f,
+    val mainFactors: List<String> = emptyList(),
+    val consensusLevel: String = "INSUFFICIENT DATA",
+    val consensusSummary: String = "No module consensus data."
+)
+
+data class BackendSessionSnapshot(
+    val rounds: List<StoredRound>,
+    val nextRoundAnalysis: NextRoundAnalysisSnapshot?
+)
+
 /**
  * Historical statistics snapshot for Floating Overlay and Main UI
  */
@@ -134,6 +157,7 @@ data class CompanionObservationState(
     val backendUrl: String = "http://10.0.2.2:3000",
     val isConnectedToEngine: Boolean = false,
     val stats: CompanionSessionStats = CompanionSessionStats(),
+    val nextRoundAnalysis: NextRoundAnalysisSnapshot? = null,
     val learningMode: LearningModeState = LearningModeState()
 ) {
     val isObserving: Boolean
