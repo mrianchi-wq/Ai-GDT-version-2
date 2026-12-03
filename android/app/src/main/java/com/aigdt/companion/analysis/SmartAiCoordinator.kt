@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
  * 5. Evidence percentages are calibrated model shares capped strictly below 100% (max 85%).
  */
 object SmartAiCoordinator {
-    const val MIN_ROUNDS_FOR_SIGNAL = 5
+    const val MIN_ROUNDS_FOR_SIGNAL = 1
     const val MAX_EVIDENCE_PCT = 85
 
     fun decideOrPreserveLock(
