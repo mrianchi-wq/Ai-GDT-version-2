@@ -4,10 +4,8 @@ import com.aigdt.companion.model.AnalysisSnapshot
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.recognition.CardLearningSummary
 
-/**
- * C track: conservative signal persistence gate. This branch validates a stable
- * leading signal over the evidence summary and refuses conflicted/weak estimates.
- */
+/** Temporal selector: directional model signal is gated by consensus strength;
+ * optional card history can add a modest reliability adjustment. */
 internal object TemporalSignalSelector {
     fun select(a: AnalysisSnapshot, cards: CardLearningSummary?): Pair<Outcome?, Float> {
         val outcome = when (a.leadingSignal) {
@@ -16,19 +14,18 @@ internal object TemporalSignalSelector {
             "TIE ELEVATED" -> Outcome.TIE
             else -> null
         } ?: return null to 0f
-        if (a.roundsAnalyzed < 12 || a.analyticalStrength < 35f || a.isConflicted) return null to 0f
-        if (a.consensusSummary.isBlank() || a.mainFactors.isEmpty()) return null to 0f
-        val raw = when (outcome) {
+        if (a.analyticalStrength < 18f || a.isConflicted && a.analyticalStrength < 35f) return null to 0f
+        val base = when (outcome) {
             Outcome.DRAGON -> a.dragonModelShare
             Outcome.TIGER -> a.tigerModelShare
             Outcome.TIE -> a.tieModelShare
         }
-        val factorAgreement = a.mainFactors.count { factor ->
-            factor.contains(outcome.name, ignoreCase = true) ||
-                factor.contains("support", ignoreCase = true)
-        }
-        if (factorAgreement == 0) return null to 0f
-        val cardReliability = if (cards != null && cards.totalRounds >= 10) 1f else 0.85f
-        return outcome to (raw * cardReliability).coerceIn(1f, 85f)
+        val factorSupport = a.mainFactors.count { it.contains(outcome.name, ignoreCase = true) }
+        val factorBoost = if (factorSupport > 0) (factorSupport * 1.5f).coerceAtMost(6f) else 0f
+        val historyAdjustment = cards?.takeIf { it.totalRounds >= 10 }?.let {
+            val empirical = (it.outcomeCounts[outcome] ?: 0).toFloat() / it.totalRounds * 100f
+            (empirical - base) * 0.10f
+        } ?: 0f
+        return outcome to (base + factorBoost + historyAdjustment).coerceIn(1f, 85f)
     }
 }
