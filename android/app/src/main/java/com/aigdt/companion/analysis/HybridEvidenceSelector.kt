@@ -4,27 +4,24 @@ import com.aigdt.companion.model.AnalysisSnapshot
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.recognition.CardLearningSummary
 
-/** Hybrid selector: model leader must agree with its explicit directional signal;
- * recognized card history is corroboration, not a hard prerequisite. */
+/** Hybrid selector: fuses model direction, cross-module strength and card history.
+ * It always returns one best-supported side when a usable analysis snapshot exists. */
 internal object HybridEvidenceSelector {
     fun select(a: AnalysisSnapshot, cards: CardLearningSummary?): Pair<Outcome?, Float> {
-        val ranked = listOf(
-            Outcome.DRAGON to a.dragonModelShare,
-            Outcome.TIGER to a.tigerModelShare,
-            Outcome.TIE to a.tieModelShare
-        ).sortedByDescending { it.second }
-        val top = ranked.firstOrNull() ?: return null to 0f
+        val values = mapOf(Outcome.DRAGON to a.dragonModelShare, Outcome.TIGER to a.tigerModelShare, Outcome.TIE to a.tieModelShare)
         val signal = when (a.leadingSignal) {
             "DRAGON LEAN" -> Outcome.DRAGON
             "TIGER LEAN" -> Outcome.TIGER
             "TIE ELEVATED" -> Outcome.TIE
             else -> null
         }
-        if (signal != top.first) return null to 0f
-        val cardSupport = cards?.takeIf { it.totalRounds >= 5 }?.let {
-            (it.outcomeCounts[top.first] ?: 0).toFloat() / it.totalRounds * 100f
+        val outcome = signal ?: values.maxByOrNull { it.value }?.key ?: return null to 0f
+        val base = values[outcome] ?: return null to 0f
+        val cardRate = cards?.takeIf { it.totalRounds >= 5 }?.let {
+            (it.outcomeCounts[outcome] ?: 0).toFloat() / it.totalRounds * 100f
         }
-        val confidence = if (cardSupport == null) top.second else top.second * 0.8f + cardSupport * 0.2f
-        return top.first to confidence.coerceIn(1f, 85f)
+        val fused = if (cardRate == null) base else base * 0.80f + cardRate * 0.20f
+        val confidence = fused * 0.75f + a.analyticalStrength * 0.25f
+        return outcome to confidence.coerceIn(1f, 85f)
     }
 }
