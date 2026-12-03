@@ -154,18 +154,19 @@ class ObservationForegroundService : LifecycleService() {
         val summary = SessionHistoryMapper.summarize(sessionSnapshot.rounds)
         var restored = false
         updateState { current ->
-            if (current.activeSessionId != sessionId || current.totalRoundsObserved != 0) {
+            if (current.activeSessionId != sessionId) {
                 current
             } else {
-                restored = true
+                val shouldRestoreCounters = current.totalRoundsObserved == 0
+                restored = shouldRestoreCounters
                 current.copy(
-                    totalRoundsObserved = summary.totalRounds,
-                    stats = summary.stats,
+                    totalRoundsObserved = if (shouldRestoreCounters) summary.totalRounds else current.totalRoundsObserved,
+                    stats = if (shouldRestoreCounters) summary.stats else current.stats,
                     nextRoundAnalysis = sessionSnapshot.nextRoundAnalysis,
-                    lastDetectedOutcome = summary.lastOutcome,
-                    lastDetectionStatus = summary.lastRecognitionStatus,
-                    lastDetectionConfidence = summary.lastConfidence,
-                    lastDetectionTimestampMs = if (summary.lastOutcome == null) 0L else System.currentTimeMillis()
+                    lastDetectedOutcome = if (shouldRestoreCounters) summary.lastOutcome else current.lastDetectedOutcome,
+                    lastDetectionStatus = if (shouldRestoreCounters) summary.lastRecognitionStatus else current.lastDetectionStatus,
+                    lastDetectionConfidence = if (shouldRestoreCounters) summary.lastConfidence else current.lastDetectionConfidence,
+                    lastDetectionTimestampMs = if (shouldRestoreCounters && summary.lastOutcome != null) System.currentTimeMillis() else current.lastDetectionTimestampMs
                 )
             }
         }
