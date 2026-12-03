@@ -325,10 +325,15 @@ class FloatingOverlayService : Service() {
                         decision.isConflicted -> "NEXT ROUND • LOW AGREEMENT"
                         else -> "NEXT ROUND SUGGESTION"
                     }
-                    val signalDetail = "MODEL SCORE ${decision.modelScore ?: 0}/100"
-                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "🐉 DRAGON\n$signalDetail" else ""
-                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "🐅 TIGER\n$signalDetail" else ""
-                    smartTie.text = if (decision.outcome == Outcome.TIE) "⚖ TIE\n$signalDetail" else ""
+                    // All three values are backend model signal shares, not calibrated probabilities.
+                    val analysis = state.nextRoundAnalysis
+                    val hasLiveSignal = !decision.isWaiting && analysis != null
+                    val dragonSignal = analysis?.dragonSignalPct?.coerceIn(0f, 100f)
+                    val tigerSignal = analysis?.tigerSignalPct?.coerceIn(0f, 100f)
+                    val tieSignal = analysis?.tieSignalPct?.coerceIn(0f, 100f)
+                    smartDragon.text = if (hasLiveSignal) "🐉 DRAGON\n" + (dragonSignal?.toInt() ?: 0) + "%" else "🐉 DRAGON\n--%"
+                    smartTiger.text = if (hasLiveSignal) "🐅 TIGER\n" + (tigerSignal?.toInt() ?: 0) + "%" else "🐅 TIGER\n--%"
+                    smartTie.text = if (hasLiveSignal) "T • TIE\n" + (tieSignal?.toInt() ?: 0) + "%" else "T • TIE\n--%"
                     val highlight = when (decision.outcome) {
                         Outcome.DRAGON -> smartDragon
                         Outcome.TIGER -> smartTiger
@@ -336,8 +341,8 @@ class FloatingOverlayService : Service() {
                         null -> null
                     }
                     listOf(smartDragon, smartTiger, smartTie).forEach { candidate ->
-                        candidate.visibility = if (!decision.isWaiting && candidate == highlight) View.VISIBLE else View.GONE
-                        candidate.setBackgroundColor(if (!decision.isWaiting && candidate == highlight) 0x3338BDF8 else 0x00000000)
+                        candidate.visibility = View.VISIBLE
+                        candidate.setBackgroundColor(if (hasLiveSignal && candidate == highlight) 0x5538BDF8 else 0x00000000)
                     }
                     val performance = state.predictionPerformance
                     val accuracy = performance.accuracyPercent

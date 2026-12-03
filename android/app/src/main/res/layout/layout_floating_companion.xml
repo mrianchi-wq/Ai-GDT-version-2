@@ -215,7 +215,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="AI GDT • LIVE SMART BRAIN"
+                android:text="AI GDT • LIVE GAME SMART BRAIN"
                 android:textColor="#38BDF8"
                 android:textStyle="bold"
                 android:textSize="10sp" />
@@ -224,7 +224,7 @@
                 android:id="@+id/tv_smart_ai_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="WAITING FOR VERIFIED HISTORY"
+                android:text="SCREEN OCR • HISTORY-BASED SIGNALS"
                 android:textColor="#CBD5E1"
                 android:textSize="8sp"
                 android:layout_marginTop="2dp" />
@@ -265,7 +265,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="⚖ TIE\n--%"
+                    android:text="T • TIE\n--%"
                     android:textColor="#6EE7B7"
                     android:textStyle="bold"
                     android:textSize="10sp"
@@ -276,7 +276,7 @@
                 android:id="@+id/tv_smart_ai_reason"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Percentages will appear after enough verified rounds."
+                android:text="Signals use verified session history. Screen OCR is active; card-side image verification is not yet enabled. No guaranteed outcomes."
                 android:textColor="#94A3B8"
                 android:textSize="8sp"
                 android:layout_marginTop="3dp" />
