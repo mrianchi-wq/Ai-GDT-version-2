@@ -88,7 +88,7 @@ object SmartAiCoordinator {
         }
 
         // E track uses its own independently implemented decision selector.
-        val (candidateOutcome, rawShare) = IndependentModelSelector.select(analysis, cardSummary)
+        val (candidateOutcome, rawShare) = IndependentReasoningEngine.decide(analysis, cardSummary)
 
         if (candidateOutcome == null) {
             return SmartOverlayDecision(
