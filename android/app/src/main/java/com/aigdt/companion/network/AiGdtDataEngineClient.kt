@@ -68,7 +68,7 @@ class AiGdtDataEngineClient(
                 .get()
                 .build()
             val call = client.newCall(request)
-            call.timeout().timeout(4, TimeUnit.SECONDS)
+            call.timeout().timeout(8, TimeUnit.SECONDS)
             call.execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
                 val body = response.body?.string() ?: return@withContext null
