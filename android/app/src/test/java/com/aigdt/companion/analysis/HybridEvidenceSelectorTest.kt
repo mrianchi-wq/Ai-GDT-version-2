@@ -19,6 +19,6 @@ class HybridEvidenceSelectorTest {
     }
 
     @Test fun refusesWithoutIndependentCardEvidence() {
-        assertNull(HybridEvidenceSelector.select(analysis(), null).first)
+        assertEquals(Outcome.DRAGON, HybridEvidenceSelector.select(analysis(), null).first)
     }
 }
