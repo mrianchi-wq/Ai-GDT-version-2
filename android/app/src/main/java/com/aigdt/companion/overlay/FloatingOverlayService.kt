@@ -140,6 +140,11 @@ class FloatingOverlayService : Service() {
         // Manual Result Recording from Overlay (with duplicate suppression)
         fun recordManualOutcome(outcome: Outcome) {
             val state = ObservationForegroundService.observationState.value
+            val priorDecision = SmartAiCoordinator.decide(
+                state.observationStatus,
+                state.learningMode.isEnabled,
+                state.nextRoundAnalysis
+            )
             // Prevent accidental double clicks within 1500ms
             if (System.currentTimeMillis() - state.lastDetectionTimestampMs < 1500L && state.lastDetectedOutcome == outcome) {
                 return
@@ -178,19 +183,27 @@ class FloatingOverlayService : Service() {
                     totalRoundsObserved = newRounds,
                     stats = updatedStats,
                     predictionPerformance = PredictionPerformanceTracker.evaluatePriorPrediction(
-                        it.stats, it.predictionPerformance, outcome
-                    )
+                        priorDecision, it.predictionPerformance, outcome
+                    ),
+                    nextRoundAnalysis = null
                 )
             }
 
             scope.launch {
-                apiClient.recordRound(
+                val nextAnalysis = apiClient.recordRoundAndFetchNextAnalysis(
                     sessionId = state.activeSessionId,
                     outcome = outcome,
                     source = RecordSource.MANUAL,
                     recognitionStatus = RecognitionStatus.MANUAL_ENTRY,
                     confidence = 1.0f
                 )
+                if (nextAnalysis != null) {
+                    ObservationForegroundService.updateState { current ->
+                        if (current.activeSessionId == state.activeSessionId) {
+                            current.copy(nextRoundAnalysis = nextAnalysis)
+                        } else current
+                    }
+                }
             }
         }
 
@@ -261,12 +274,17 @@ class FloatingOverlayService : Service() {
                     val decision = SmartAiCoordinator.decide(
                         observationStatus = state.observationStatus,
                         learningModeActive = state.learningMode.isEnabled,
-                        stats = state.stats
+                        analysis = state.nextRoundAnalysis
                     )
-                    smartStatus.text = if (decision.isWaiting) "NEXT ROUND • WAIT" else "NEXT ROUND • SUGGESTION READY"
-                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "NEXT ROUND LEAN\n🐉 DRAGON · ${decision.displayedPercent}% HISTORICAL SHARE" else ""
-                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "NEXT ROUND LEAN\n🐅 TIGER · ${decision.displayedPercent}% HISTORICAL SHARE" else ""
-                    smartTie.text = if (decision.outcome == Outcome.TIE) "NEXT ROUND LEAN\n⚖ TIE · ${decision.displayedPercent}% HISTORICAL SHARE" else ""
+                    smartStatus.text = when {
+                        decision.isWaiting -> "NEXT ROUND • WAIT"
+                        decision.isConflicted -> "NEXT ROUND • CAUTION"
+                        else -> "NEXT ROUND • SUGGESTION READY"
+                    }
+                    val signalDetail = "${decision.confidenceLabel ?: "MODEL SIGNAL"} · SCORE ${decision.modelScore ?: 0}/100"
+                    smartDragon.text = if (decision.outcome == Outcome.DRAGON) "NEXT ROUND LEAN\n🐉 DRAGON\n$signalDetail" else ""
+                    smartTiger.text = if (decision.outcome == Outcome.TIGER) "NEXT ROUND LEAN\n🐅 TIGER\n$signalDetail" else ""
+                    smartTie.text = if (decision.outcome == Outcome.TIE) "NEXT ROUND LEAN\n⚖ TIE\n$signalDetail" else ""
                     val highlight = when (decision.outcome) {
                         Outcome.DRAGON -> smartDragon
                         Outcome.TIGER -> smartTiger
@@ -284,7 +302,7 @@ class FloatingOverlayService : Service() {
                     } else {
                         "Pre-result score: ${performance.correctPredictions}/${performance.totalPredictions} correct (${accuracy}%)."
                     }
-                    smartReason.text = decision.reason + " " + scoreText
+                    smartReason.text = "Rounds analyzed: ${decision.roundsAnalyzed}. " + decision.reason + " " + scoreText
 
                     // The legacy three-way estimate panel duplicates competing
                     // Dragon/Tiger/Tie values. The central coordinator owns the
