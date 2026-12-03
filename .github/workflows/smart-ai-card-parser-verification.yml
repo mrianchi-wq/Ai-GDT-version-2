@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - smart-ai/card-rank-suit-learning
-      - smart-ai/restore-overlay-core
   workflow_dispatch:
 
 permissions:
