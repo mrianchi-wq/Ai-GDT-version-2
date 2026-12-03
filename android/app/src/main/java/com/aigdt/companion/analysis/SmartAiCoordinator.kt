@@ -88,7 +88,7 @@ object SmartAiCoordinator {
         }
 
         // A track uses its own independently implemented decision selector.
-        val (candidateOutcome, rawShare) = VisionEvidenceSelector.select(analysis, cardSummary)
+        val (candidateOutcome, rawShare) = VisionReasoningEngine.decide(analysis, cardSummary)
 
         if (candidateOutcome == null) {
             return SmartOverlayDecision(
