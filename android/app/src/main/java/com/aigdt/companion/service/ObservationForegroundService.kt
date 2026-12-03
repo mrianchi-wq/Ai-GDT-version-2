@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.aigdt.companion.MainActivity
+import com.aigdt.companion.overlay.FloatingOverlayService
 import com.aigdt.companion.model.CompanionObservationState
 import com.aigdt.companion.model.CompanionSessionStats
 import com.aigdt.companion.model.PredictionPerformance
@@ -428,11 +429,30 @@ class ObservationForegroundService : LifecycleService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        // These notification actions remain reachable even while the overlay
+        // window is touch-through and cannot receive taps.
+        val touchThroughIntent = Intent(this, FloatingOverlayService::class.java).apply {
+            action = FloatingOverlayService.ACTION_ENABLE_TOUCH_THROUGH
+        }
+        val touchThroughPending = PendingIntent.getService(
+            this, 2, touchThroughIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val restoreControlsIntent = Intent(this, FloatingOverlayService::class.java).apply {
+            action = FloatingOverlayService.ACTION_RESTORE_OVERLAY_CONTROLS
+        }
+        val restoreControlsPending = PendingIntent.getService(
+            this, 3, restoreControlsIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("AI GDT Observation Companion")
             .setContentText(statusText)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentIntent(pendingIntent)
+            .addAction(android.R.drawable.ic_menu_view, "Game touch", touchThroughPending)
+            .addAction(android.R.drawable.ic_menu_manage, "Overlay controls", restoreControlsPending)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPending)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
