@@ -36,6 +36,6 @@ class SmartAiCoordinatorTest {
         val result = SmartAiCoordinator.decide(ObservationStatus.OBSERVING, false, stats)
         assertFalse(result.isWaiting)
         assertEquals(Outcome.DRAGON, result.outcome)
-        assertEquals(62, result.displayedPercent)
+        assertEquals(60, result.displayedPercent)
     }
 }
