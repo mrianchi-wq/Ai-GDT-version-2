@@ -124,7 +124,7 @@ class FloatingOverlayService : Service() {
         }
 
         windowParams = params
-        overlayView?.alpha = 0.88f // Keep the game clearly visible beneath the compact panel.
+        overlayView?.alpha = 0.65f // Stay below Android 12+ obscuring-opacity limits so touch-through can reach the game.
 
         // Enable Drag / Repositioning via top header and icon handle
         var initialX = 0
