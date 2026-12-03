@@ -200,7 +200,8 @@ class FloatingOverlayService : Service() {
                 )
                 if (nextAnalysis != null) {
                     ObservationForegroundService.updateState { current ->
-                        if (current.activeSessionId == state.activeSessionId) {
+                        if (current.activeSessionId == state.activeSessionId &&
+                            nextAnalysis.roundsAnalyzed >= current.totalRoundsObserved) {
                             current.copy(nextRoundAnalysis = nextAnalysis)
                         } else current
                     }
