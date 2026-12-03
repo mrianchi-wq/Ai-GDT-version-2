@@ -143,12 +143,11 @@ class MainActivity : ComponentActivity() {
                                 onToggleOverlay = { toggleOverlayWorkflow() },
                                 onManualRecord = { outcome ->
                                     coroutineScope.launch {
-                                        apiClient.recordRound(
-                                            sessionId = state.activeSessionId,
-                                            outcome = outcome,
-                                            source = RecordSource.MANUAL,
-                                            recognitionStatus = RecognitionStatus.MANUAL_ENTRY,
-                                            confidence = 1.0f
+                                        val before = ObservationForegroundService.observationState.value
+                                        val priorDecision = SmartAiCoordinator.decide(
+                                            before.observationStatus,
+                                            before.learningMode.isEnabled,
+                                            before.nextRoundAnalysis
                                         )
                                         ObservationForegroundService.updateState {
                                             val newRounds = it.totalRoundsObserved + 1
@@ -164,6 +163,8 @@ class MainActivity : ComponentActivity() {
                                             it.copy(
                                                 lastDetectedOutcome = outcome,
                                                 lastDetectionStatus = RecognitionStatus.MANUAL_ENTRY,
+                                                lastDetectionConfidence = 1.0f,
+                                                lastDetectionTimestampMs = System.currentTimeMillis(),
                                                 totalRoundsObserved = newRounds,
                                                 stats = curStats.copy(
                                                     totalRounds = newRounds,
@@ -175,8 +176,26 @@ class MainActivity : ComponentActivity() {
                                                     tiePct = ePct,
                                                     currentStreakOutcome = outcome,
                                                     currentStreakCount = streakCount
-                                                )
+                                                ),
+                                                predictionPerformance = PredictionPerformanceTracker.evaluatePriorPrediction(
+                                                    priorDecision, it.predictionPerformance, outcome
+                                                ),
+                                                nextRoundAnalysis = null
                                             )
+                                        }
+                                        val nextAnalysis = apiClient.recordRoundAndFetchNextAnalysis(
+                                            sessionId = before.activeSessionId,
+                                            outcome = outcome,
+                                            source = RecordSource.MANUAL,
+                                            recognitionStatus = RecognitionStatus.MANUAL_ENTRY,
+                                            confidence = 1.0f
+                                        )
+                                        if (nextAnalysis != null) {
+                                            ObservationForegroundService.updateState { current ->
+                                                if (current.activeSessionId == before.activeSessionId) {
+                                                    current.copy(nextRoundAnalysis = nextAnalysis)
+                                                } else current
+                                            }
                                         }
                                     }
                                 },
