@@ -62,10 +62,12 @@ object SmartAiCoordinator {
             " Module consensus: ${current.consensusLevel}."
         }
         val factorText = current.mainFactors.take(2).joinToString("; ")
+        val consensusDetail = current.consensusSummary.take(120)
         val reason = buildString {
             append("Backend ten-module signal: ${current.leadingSignal}. ")
             append("Model strength: ${current.confidenceLabel} (${current.confidenceScore.roundToInt()}/100).")
             append(conflictText)
+            if (consensusDetail.isNotBlank()) append(" Consensus detail: $consensusDetail.")
             if (factorText.isNotBlank()) append(" Evidence: $factorText.")
             append(" Statistical assistance only; not a guaranteed outcome.")
         }
