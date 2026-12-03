@@ -644,6 +644,14 @@ class FloatingOverlayService : Service() {
                     val decision = state.smartDecision
                     val (predictedOutcome, compactLabel) = OverlayLayoutPolicy.formatCompactPrediction(decision)
                     val emojiLabel = SmartAiCoordinator.formatDisplayLabel(decision)
+                    val provisionalPrediction = OverlayLayoutPolicy.formatProvisionalPrediction(
+                        analysis = state.latestAnalysisSnapshot,
+                        eligible = state.observationStatus == ObservationStatus.OBSERVING &&
+                            state.isGameplayScreenDetected &&
+                            state.gameplayPhase == GameplayPhase.BETTING_OR_IDLE
+                    )
+                    val displayOutcome = predictedOutcome ?: provisionalPrediction?.first
+                    val displayLabel = if (predictedOutcome != null) emojiLabel else provisionalPrediction?.second
                     val isScreenUnreadable = state.observationStatus == ObservationStatus.OBSERVING &&
                         !state.isGameplayScreenDetected &&
                         (state.lastDetectionRawText == "GAME_NOT_RECOGNIZED" ||
@@ -656,9 +664,13 @@ class FloatingOverlayService : Service() {
                         estimateText.setTextColor(0xFF38BDF8.toInt())
                         stageText.text = "Analysing available information"
                     } else {
-                        estimateHeader.text = "NEXT ROUND · R#${decision.targetRoundNumber}"
+                        estimateHeader.text = if (predictedOutcome == null && provisionalPrediction != null) {
+                            "TOP MODEL SHARE · R#${rounds + 1}"
+                        } else {
+                            "NEXT ROUND · R#${decision.targetRoundNumber}"
+                        }
                         predictionIcon.setImageResource(
-                            when (predictedOutcome) {
+                            when (displayOutcome) {
                                 Outcome.DRAGON -> R.drawable.ic_dragon_badge
                                 Outcome.TIGER -> R.drawable.ic_tiger_badge
                                 Outcome.TIE -> R.drawable.ic_tie_badge
@@ -666,12 +678,12 @@ class FloatingOverlayService : Service() {
                             }
                         )
                         estimateText.text = when {
-                            predictedOutcome != null -> emojiLabel
+                            displayLabel != null -> displayLabel
                             isScreenUnreadable -> "Insufficient recognition"
                             else -> "Insufficient evidence"
                         }
                         estimateText.setTextColor(
-                            when (predictedOutcome) {
+                            when (displayOutcome) {
                                 Outcome.DRAGON -> 0xFF60A5FA.toInt()
                                 Outcome.TIGER -> 0xFFFBBF24.toInt()
                                 Outcome.TIE -> 0xFF34D399.toInt()
@@ -679,7 +691,8 @@ class FloatingOverlayService : Service() {
                             }
                         )
                         stageText.text = when {
-                            predictedOutcome != null -> "Synced · ${rounds} rounds"
+                            predictedOutcome != null -> "Pre-result lock · ${rounds} rounds"
+                            provisionalPrediction != null -> "Top model share only · no clear edge locked"
                             isScreenUnreadable -> "Screen cannot be read — open Dragon vs Tiger table"
                             else -> state.pipelineStatusMessage.ifBlank { compactLabel }
                         }
@@ -695,7 +708,7 @@ class FloatingOverlayService : Service() {
                     )
 
                     miniSummary.text = when {
-                        predictedOutcome != null -> emojiLabel
+                        displayLabel != null -> displayLabel
                         isScreenUnreadable -> "INSUFFICIENT RECOGNITION"
                         else -> "INSUFFICIENT EVIDENCE"
                     }
