@@ -224,7 +224,7 @@
                 android:id="@+id/tv_smart_ai_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="LIVE SCREEN SCAN • WAITING FOR VERIFIED HISTORY"
+                android:text="SCREEN OCR ACTIVE • WAITING FOR VERIFIED HISTORY"
                 android:textColor="#CBD5E1"
                 android:textSize="8sp"
                 android:layout_marginTop="2dp" />
@@ -276,7 +276,7 @@
                 android:id="@+id/tv_smart_ai_reason"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Live model signal shares update as the game screen is analyzed. Not guaranteed outcomes."
+                android:text="Signals use verified session history. Screen OCR is active; card-side image verification is not yet enabled. No guaranteed outcomes."
                 android:textColor="#94A3B8"
                 android:textSize="8sp"
                 android:layout_marginTop="3dp" />
