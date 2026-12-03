@@ -265,7 +265,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="⚖ TIE\n--%"
+                    android:text="T • TIE\n--%"
                     android:textColor="#6EE7B7"
                     android:textStyle="bold"
                     android:textSize="10sp"
