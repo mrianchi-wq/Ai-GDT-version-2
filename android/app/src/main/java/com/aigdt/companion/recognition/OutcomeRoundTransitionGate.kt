@@ -24,6 +24,13 @@ class OutcomeRoundTransitionGate(
         require(requiredClearFramesForSameOutcome >= 1)
     }
 
+    fun reset() {
+        lastAcceptedOutcome = null
+        pendingOutcome = null
+        pendingFrames = 0
+        clearFrames = 0
+    }
+
     fun onFrame(candidate: Outcome?): Outcome? {
         if (candidate == null) {
             clearFrames = (clearFrames + 1).coerceAtMost(requiredClearFramesForSameOutcome)
