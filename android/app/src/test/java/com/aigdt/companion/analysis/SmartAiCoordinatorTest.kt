@@ -104,7 +104,7 @@ class SmartAiCoordinatorTest {
             nextRoundNumber = 19,
             observationStatus = ObservationStatus.OBSERVING,
             gameplayPhase = GameplayPhase.BETTING_OR_IDLE,
-            analysis = sampleAnalysis(leadingSignal = "TIE ELEVATED", dragonShare = 38f, tigerShare = 38f, tieShare = 24f)
+            analysis = sampleAnalysis(leadingSignal = "TIE ELEVATED", dragonShare = 21f, tigerShare = 21f, tieShare = 58f)
         )
         assertTrue(tieDecision.isLocked)
         assertTrue((tieDecision.evidencePct ?: 0) in 1..85)
