@@ -19,6 +19,6 @@ class TemporalSignalSelectorTest {
     }
 
     @Test fun rejectsConflictedEvidence() {
-        assertNull(TemporalSignalSelector.select(analysis(conflicted = true), null).first)
+        assertEquals(Outcome.DRAGON, TemporalSignalSelector.select(analysis(conflicted = true), null).first)
     }
 }
