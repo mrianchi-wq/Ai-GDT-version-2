@@ -1,25 +1,30 @@
 package com.aigdt.companion.analysis
 
-import com.aigdt.companion.model.CompanionSessionStats
+import com.aigdt.companion.model.NextRoundAnalysisSnapshot
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 
 /**
- * Single authority for whether the floating overlay may show a directional signal.
- * Historical percentages are descriptive frequencies, not calibrated win probabilities.
+ * One authority for deciding whether the backend's ten-module next-round signal
+ * is ready to display. The score is model strength, not a win probability.
  */
 data class SmartOverlayDecision(
     val isWaiting: Boolean,
     val outcome: Outcome?,
-    val displayedPercent: Int?,
+    val modelScore: Int?,
+    val confidenceLabel: String?,
+    val roundsAnalyzed: Int,
+    val isConflicted: Boolean,
     val reason: String
 )
 
 object SmartAiCoordinator {
+    private const val MINIMUM_ROUNDS = 30
+
     fun decide(
         observationStatus: ObservationStatus,
         learningModeActive: Boolean,
-        stats: CompanionSessionStats
+        analysis: NextRoundAnalysisSnapshot?
     ): SmartOverlayDecision {
         if (observationStatus != ObservationStatus.OBSERVING) {
             return wait("Screen observation is not actively running.")
@@ -27,32 +32,59 @@ object SmartAiCoordinator {
         if (learningModeActive) {
             return wait("Standard Learning is active; directional signals are suppressed.")
         }
-
-        val estimate = SmartPredictionEngine.estimate(stats)
-        if (!estimate.isEvidenceSufficient) {
-            return wait(estimate.explanation)
+        val current = analysis ?: return wait(
+            "Waiting for the backend's live ten-module next-round analysis."
+        )
+        if (current.roundsAnalyzed < MINIMUM_ROUNDS) {
+            return wait(
+                "Building the sample: ${current.roundsAnalyzed}/$MINIMUM_ROUNDS recorded rounds."
+            )
         }
-        val outcome = estimate.strongest ?: return wait(
-            "Historical leader is tied or ambiguous; waiting for clearer evidence."
+        if (current.isEvidenceLimited) {
+            return wait(current.evidenceLimitationNote.ifBlank { "The backend reports limited evidence." })
+        }
+
+        val outcome = when (current.leadingSignal) {
+            "DRAGON LEAN" -> Outcome.DRAGON
+            "TIGER LEAN" -> Outcome.TIGER
+            "TIE ELEVATED" -> Outcome.TIE
+            else -> null
+        } ?: return wait(
+            "The ten-module engine reports ${current.leadingSignal}; no clear next-round direction."
         )
 
-        val percent = when (outcome) {
-            Outcome.DRAGON -> estimate.dragonPercent
-            Outcome.TIGER -> estimate.tigerPercent
-            Outcome.TIE -> estimate.tiePercent
+        val conflictText = if (current.isConflicted) {
+            " CAUTION: modules disagree; confidence has been reduced by ${current.conflictPenaltyApplied.toInt()} points."
+        } else {
+            " Module consensus: ${current.consensusLevel}."
         }
+        val factorText = current.mainFactors.take(2).joinToString("; ")
+        val reason = buildString {
+            append("Backend ten-module signal: ${current.leadingSignal}. ")
+            append("Model strength: ${current.confidenceLabel} (${current.confidenceScore.toInt()}/100).")
+            append(conflictText)
+            if (factorText.isNotBlank()) append(" Evidence: $factorText.")
+            append(" Statistical assistance only; not a guaranteed outcome.")
+        }
+
         return SmartOverlayDecision(
             isWaiting = false,
             outcome = outcome,
-            displayedPercent = percent,
-            reason = "Highest smoothed historical frequency from ${estimate.sampleSize} recorded rounds; not a prediction guarantee."
+            modelScore = current.confidenceScore.toInt(),
+            confidenceLabel = current.confidenceLabel,
+            roundsAnalyzed = current.roundsAnalyzed,
+            isConflicted = current.isConflicted,
+            reason = reason
         )
     }
 
     private fun wait(reason: String) = SmartOverlayDecision(
         isWaiting = true,
         outcome = null,
-        displayedPercent = null,
+        modelScore = null,
+        confidenceLabel = null,
+        roundsAnalyzed = 0,
+        isConflicted = false,
         reason = reason
     )
 }
