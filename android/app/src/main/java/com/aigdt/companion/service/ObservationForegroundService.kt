@@ -21,11 +21,14 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.aigdt.companion.MainActivity
 import com.aigdt.companion.model.CompanionObservationState
+import com.aigdt.companion.model.CompanionSessionStats
+import com.aigdt.companion.model.PredictionPerformance
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.analysis.PredictionPerformanceTracker
+import com.aigdt.companion.analysis.SessionHistoryMapper
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.recognition.ResultRecognitionEngine
 import com.aigdt.companion.recognition.OutcomeRoundTransitionGate
@@ -91,7 +94,26 @@ class ObservationForegroundService : LifecycleService() {
                 val backendUrl = intent.getStringExtra(EXTRA_BACKEND_URL) ?: "http://10.0.2.2:3000"
 
                 apiClient.updateBaseUrl(backendUrl)
-                updateState { it.copy(activeSessionId = sessionId, backendUrl = backendUrl) }
+                updateState { current ->
+                    val changedSession = current.activeSessionId != sessionId
+                    if (changedSession) {
+                        current.copy(
+                            activeSessionId = sessionId,
+                            backendUrl = backendUrl,
+                            totalRoundsObserved = 0,
+                            stats = CompanionSessionStats(),
+                            predictionPerformance = PredictionPerformance(),
+                            lastDetectedOutcome = null,
+                            lastDetectionConfidence = 0f,
+                            lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
+                            lastDetectionTimestampMs = 0L,
+                            lastRecognizedCards = emptyList()
+                        )
+                    } else {
+                        current.copy(activeSessionId = sessionId, backendUrl = backendUrl)
+                    }
+                }
+                restoreSessionHistory(sessionId)
 
                 startForeground(NOTIFICATION_ID, buildNotification("Active — Screen Observation ON"))
 
@@ -114,6 +136,32 @@ class ObservationForegroundService : LifecycleService() {
         }
 
         return START_NOT_STICKY
+    }
+
+    /**
+     * Rehydrate the Android overlay from the selected backend session.
+     * This is the missing bridge that previously left Smart AI at zero rounds
+     * after an app/service restart even though the backend retained the history.
+     */
+    private fun restoreSessionHistory(sessionId: String) {
+        lifecycleScope.launch {
+            val storedRounds = apiClient.fetchSessionRounds(sessionId) ?: return@launch
+            val summary = SessionHistoryMapper.summarize(storedRounds)
+            updateState { current ->
+                if (current.activeSessionId != sessionId || current.totalRoundsObserved != 0) {
+                    current
+                } else {
+                    current.copy(
+                        totalRoundsObserved = summary.totalRounds,
+                        stats = summary.stats,
+                        lastDetectedOutcome = summary.lastOutcome,
+                        lastDetectionStatus = summary.lastRecognitionStatus,
+                        lastDetectionConfidence = summary.lastConfidence,
+                        lastDetectionTimestampMs = if (summary.lastOutcome == null) 0L else System.currentTimeMillis()
+                    )
+                }
+            }
+        }
     }
 
     private fun initMediaProjection(resultCode: Int, dataIntent: Intent) {
