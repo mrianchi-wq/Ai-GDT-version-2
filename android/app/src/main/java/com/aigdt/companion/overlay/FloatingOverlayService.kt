@@ -212,7 +212,7 @@ class FloatingOverlayService : Service() {
                             ),
                             analysisStatus = AnalysisStatus.READY_WAITING_FOR_TIMING,
                             lastAnalysisDurationMs = durationMs,
-                            analysisDisclaimer = "${snapshot.disclaimer} Completed in ${durationMs} ms. Waiting for a reliable game countdown; this is not a timed final prediction."
+                            analysisDisclaimer = "Next-round model signal received in ${durationMs} ms. ${snapshot.disclaimer} Signal strength is not a calibrated probability."
                         )
                     } else {
                         current.copy(
@@ -352,12 +352,12 @@ class FloatingOverlayService : Service() {
                         }
                         AnalysisStatus.READY_WAITING_FOR_TIMING -> {
                             estimateHeader.text = if (state.learningMode.isEnabled) {
-                                "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
+                                "NEXT-ROUND SIGNAL · LEARNING ${state.learningMode.totalElapsedMinutes}/30m"
                             } else {
-                                "ANALYSIS READY · WAITING FOR TIMING"
+                                "NEXT-ROUND MODEL SIGNAL"
                             }
-                            if (rounds < 5 || leader == null) {
-                                estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
+                            if (!hasExperimentalEstimate || leader == null) {
+                                estimateText.text = "NO ADVANCE SIGNAL YET"
                                 estimateText.setTextColor(0xFF94A3B8.toInt())
                             } else {
                                 val label = when (leader.first) {
@@ -374,12 +374,12 @@ class FloatingOverlayService : Service() {
                             estimateHeader.text = if (state.learningMode.isEnabled) {
                                 "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
                             } else if (hasExperimentalEstimate) {
-                                "EXPERIMENTAL LEADER (UNCERTAIN)"
+                                "NEXT-ROUND MODEL SIGNAL (UNCERTAIN)"
                             } else {
-                                "HISTORICAL LEADER (NOT A PREDICTION)"
+                                "COLLECTING VERIFIED ROUNDS"
                             }
-                            if (rounds < 5 || leader == null) {
-                                estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
+                            if (!hasExperimentalEstimate || leader == null) {
+                                estimateText.text = "NO ADVANCE SIGNAL YET"
                                 estimateText.setTextColor(0xFF94A3B8.toInt())
                                 estimateDisclaimer.text = "Collect verified rounds. No reliable directional edge is established."
                             } else {
@@ -391,9 +391,9 @@ class FloatingOverlayService : Service() {
                                 estimateText.text = "$label · ${leader.second.toInt()}%"
                                 estimateText.setTextColor(0xFF38BDF8.toInt())
                                 estimateDisclaimer.text = if (hasExperimentalEstimate) {
-                                    "Experimental model share; not a calibrated event probability."
+                                    "Advance signal for the upcoming round; model share is not a calibrated probability or guarantee."
                                 } else {
-                                    "Historical outcome share only; not a prediction or calibrated probability."
+                                    "No fresh advance signal. Historical outcome percentages are intentionally not shown as a prediction."
                                 }
                             }
                         }
