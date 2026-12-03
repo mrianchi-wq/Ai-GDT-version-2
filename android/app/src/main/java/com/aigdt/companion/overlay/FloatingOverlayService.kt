@@ -140,6 +140,7 @@ class FloatingOverlayService : Service() {
         // Manual Result Recording from Overlay (with duplicate suppression)
         fun recordManualOutcome(outcome: Outcome) {
             val state = ObservationForegroundService.observationState.value
+            apiClient.updateBaseUrl(state.backendUrl)
             val priorDecision = SmartAiCoordinator.decide(
                 state.observationStatus,
                 state.learningMode.isEnabled,
