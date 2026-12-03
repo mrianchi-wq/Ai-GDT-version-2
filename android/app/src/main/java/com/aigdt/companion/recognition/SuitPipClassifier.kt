@@ -280,16 +280,21 @@ object SuitPipClassifier {
                 (regionFillFraction(0.05f, 0.04f, 0.28f, 0.26f) +
                     regionFillFraction(0.72f, 0.04f, 0.95f, 0.26f)) / 2f
             val neckPinch = sideLobeSpan - waistSpan
+            // A pointed spade tip has a narrow top and less filled top-center than
+            // the rounded upper leaf of a club. Keep this separate from the lower stem.
+            val pointedSpadeTip = topSpan <= 0.30f && topCenterFill < 0.82f
+            val roundedClubTop = topCenterFill >= 0.82f
 
             val spadeScore =
                 (if (topSpan <= 0.46f && topCenterFill > topOuterFill + 0.25f) 0.40f else 0f) +
+                    (if (pointedSpadeTip) 0.15f else 0f) +
                     (if (lowerMidSpan >= upperMidSpan && sideLobeSpan >= 0.72f) 0.25f else 0f) +
                     (if (neckPinch < 0.22f) 0.20f else 0f) +
                     (if (bottomSpan <= 0.55f) 0.15f else 0f)
 
             val clubScore =
                 (if (neckPinch >= 0.22f) 0.40f else 0f) +
-                    (if (topSpan in 0.28f..0.66f && upperMidSpan <= 0.65f && sideLobeSpan >= 0.78f) 0.30f else 0f) +
+                    (if (roundedClubTop && topSpan in 0.28f..0.66f && upperMidSpan <= 0.65f && sideLobeSpan >= 0.78f) 0.30f else 0f) +
                     (if (centerSpan >= waistSpan + 0.18f) 0.20f else 0f) +
                     (if (bottomSpan <= 0.55f) 0.10f else 0f)
 
