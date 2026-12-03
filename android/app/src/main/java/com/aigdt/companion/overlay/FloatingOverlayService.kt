@@ -614,8 +614,12 @@ class FloatingOverlayService : Service() {
                     val miniBar = view.findViewById<LinearLayout>(R.id.ll_overlay_minimized_bar)
 
                     val estimateHeader = view.findViewById<TextView>(R.id.tv_overlay_estimate_header)
-                    val predictionIcon = view.findViewById<ImageView>(R.id.iv_overlay_prediction_icon)
-                    val estimateText = view.findViewById<TextView>(R.id.tv_overlay_estimate_text)
+                    val dragonPctText = view.findViewById<TextView>(R.id.tv_overlay_dragon_pct)
+                    val tiePctText = view.findViewById<TextView>(R.id.tv_overlay_tie_pct)
+                    val tigerPctText = view.findViewById<TextView>(R.id.tv_overlay_tiger_pct)
+                    val dragonImage = view.findViewById<ImageView>(R.id.iv_overlay_dragon_estimate)
+                    val tieImage = view.findViewById<ImageView>(R.id.iv_overlay_tie_estimate)
+                    val tigerImage = view.findViewById<ImageView>(R.id.iv_overlay_tiger_estimate)
 
                     contentContainer.visibility = if (state.isOverlayMinimized) View.GONE else View.VISIBLE
                     miniBar.visibility = if (state.isOverlayMinimized) View.VISIBLE else View.GONE
@@ -657,45 +661,34 @@ class FloatingOverlayService : Service() {
                         (state.lastDetectionRawText == "GAME_NOT_RECOGNIZED" ||
                             state.lastDetectionRawText == "OCR processing failed")
 
-                    if (state.analysisStatus == AnalysisStatus.THINKING && decision.isWaiting) {
-                        estimateHeader.text = "NEXT ROUND · R#${rounds + 1}"
-                        predictionIcon.setImageResource(R.drawable.ic_ai_waiting)
-                        estimateText.text = "ANALYSING..."
-                        estimateText.setTextColor(0xFF38BDF8.toInt())
-                        stageText.text = "Analysing available information"
-                    } else {
-                        estimateHeader.text = if (predictedOutcome == null && provisionalPrediction != null) {
-                            "TOP MODEL SHARE · R#${rounds + 1}"
-                        } else {
-                            "NEXT ROUND · R#${decision.targetRoundNumber}"
-                        }
-                        predictionIcon.setImageResource(
-                            when (displayOutcome) {
-                                Outcome.DRAGON -> R.drawable.ic_dragon_badge
-                                Outcome.TIGER -> R.drawable.ic_tiger_badge
-                                Outcome.TIE -> R.drawable.ic_tie_badge
-                                null -> R.drawable.ic_ai_waiting
-                            }
-                        )
-                        estimateText.text = when {
-                            displayLabel != null -> displayLabel
-                            isScreenUnreadable -> "Insufficient recognition"
-                            else -> "Insufficient evidence"
-                        }
-                        estimateText.setTextColor(
-                            when (displayOutcome) {
-                                Outcome.DRAGON -> 0xFF60A5FA.toInt()
-                                Outcome.TIGER -> 0xFFFBBF24.toInt()
-                                Outcome.TIE -> 0xFF34D399.toInt()
-                                null -> if (isScreenUnreadable) 0xFFFCA5A5.toInt() else 0xFFE2E8F0.toInt()
-                            }
-                        )
-                        stageText.text = when {
-                            predictedOutcome != null -> "Pre-result lock · ${rounds} rounds"
-                            provisionalPrediction != null -> "Top model share only · no clear edge locked"
-                            isScreenUnreadable -> "Screen cannot be read — open Dragon vs Tiger table"
-                            else -> state.pipelineStatusMessage.ifBlank { compactLabel }
-                        }
+                    val snapshot = state.latestAnalysisSnapshot
+                    val dragonShare = snapshot?.dragonModelShare ?: decision.dragonPct
+                    val tieShare = snapshot?.tieModelShare ?: decision.tiePct
+                    val tigerShare = snapshot?.tigerModelShare ?: decision.tigerPct
+                    val hasModelShares = snapshot != null || decision.roundsAnalyzed > 0
+                    fun percentLabel(value: Float): String =
+                        if (hasModelShares && value.isFinite() && value >= 0f) "${value.coerceIn(0f, 100f).roundToInt()}%" else "—%"
+                    dragonPctText.text = percentLabel(dragonShare)
+                    tiePctText.text = percentLabel(tieShare)
+                    tigerPctText.text = percentLabel(tigerShare)
+
+                    val strongestOutcome = when {
+                        !hasModelShares -> null
+                        dragonShare >= tieShare && dragonShare >= tigerShare -> Outcome.DRAGON
+                        tigerShare >= tieShare -> Outcome.TIGER
+                        else -> Outcome.TIE
+                    }
+                    dragonImage.alpha = if (strongestOutcome == Outcome.DRAGON) 1f else 0.68f
+                    tieImage.alpha = if (strongestOutcome == Outcome.TIE) 1f else 0.68f
+                    tigerImage.alpha = if (strongestOutcome == Outcome.TIGER) 1f else 0.68f
+
+                    estimateHeader.text = "ADVANCE ESTIMATE · NEXT ROUND R#${decision.targetRoundNumber}"
+                    stageText.text = when {
+                        predictedOutcome != null -> "Pre-result prediction locked · ${decision.roundsAnalyzed} rounds analysed"
+                        provisionalPrediction != null -> "Leading model share only · not a locked prediction"
+                        isScreenUnreadable -> "Screen cannot be read — open Dragon vs Tiger table"
+                        state.analysisStatus == AnalysisStatus.THINKING -> "Analysing available information"
+                        else -> state.pipelineStatusMessage.ifBlank { "No supported advance estimate yet" }
                     }
                     stageText.setTextColor(
                         when {
