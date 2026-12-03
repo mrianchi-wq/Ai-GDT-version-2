@@ -31,6 +31,12 @@ class OutcomeRoundTransitionGate(
         clearFrames = 0
     }
 
+    /** Seed the last persisted result so a still-visible banner is not counted again after restart. */
+    fun seedLastAcceptedOutcome(outcome: Outcome?) {
+        reset()
+        lastAcceptedOutcome = outcome
+    }
+
     fun onFrame(candidate: Outcome?): Outcome? {
         if (candidate == null) {
             clearFrames = (clearFrames + 1).coerceAtMost(requiredClearFramesForSameOutcome)
