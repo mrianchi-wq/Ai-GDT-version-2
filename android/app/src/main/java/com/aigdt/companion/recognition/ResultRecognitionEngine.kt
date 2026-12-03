@@ -2,7 +2,6 @@ package com.aigdt.companion.recognition
 
 import android.graphics.Bitmap
 import com.aigdt.companion.model.ObservationResult
-import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -12,21 +11,21 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * On-Device Optical & Vision Recognition Module
- * Strictly processes only the provided Bitmap from visible screen observation.
- * Never accesses background memory or hidden game data.
- * If confidence is below threshold or ambiguous, outputs INSUFFICIENT_DATA.
+ * On-device OCR for the visible screen supplied by MediaProjection.
+ *
+ * OCR card strings are exposed only as unassigned candidates. This class does
+ * not infer Dragon/Tiger ownership from screen-wide text and does not claim
+ * pixel-based card-image recognition. Outcome confirmation remains governed
+ * by explicit result text and the round-transition gate.
  */
 class ResultRecognitionEngine {
 
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
-    companion object {
-        private const val MIN_CONFIDENCE_THRESHOLD = 0.72f
-    }
-
     /**
      * Process an input Bitmap asynchronously using Google ML Kit on-device OCR.
+     * Card strings are parsed from the OCR text as candidates, but are not
+     * attached to either side because full-frame OCR has no verified card ROIs.
      */
     suspend fun analyzeFrame(bitmap: Bitmap): ObservationResult = suspendCancellableCoroutine { continuation ->
         val image = InputImage.fromBitmap(bitmap, 0)
@@ -34,8 +33,9 @@ class ResultRecognitionEngine {
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
                 val text = visionText.text.uppercase(Locale.ROOT)
-                val result = parseOutcomeFromText(text)
-                continuation.resume(result)
+                val outcomeResult = parseOutcomeFromText(text)
+                val cardCandidates = CardTextRecognitionEngine.parse(text)
+                continuation.resume(outcomeResult.copy(recognizedCards = cardCandidates))
             }
             .addOnFailureListener { exception ->
                 continuation.resume(
@@ -51,7 +51,7 @@ class ResultRecognitionEngine {
 
     /**
      * Pure analytical string matcher with strict disambiguation.
-     * Prevents false positives and avoids guessing when results are ambiguous.
+     * Prevents static DRAGON/TIGER table labels from becoming results.
      */
     fun parseOutcomeFromText(text: String): ObservationResult =
         OutcomeTextRecognitionEngine.parse(text)
