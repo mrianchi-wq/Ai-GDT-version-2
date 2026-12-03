@@ -88,7 +88,7 @@ object SmartAiCoordinator {
         }
 
         // D track uses its own independently implemented decision selector.
-        val (candidateOutcome, rawShare) = HybridEvidenceSelector.select(analysis, cardSummary)
+        val (candidateOutcome, rawShare) = HybridReasoningEngine.decide(analysis, cardSummary)
 
         if (candidateOutcome == null) {
             return SmartOverlayDecision(
