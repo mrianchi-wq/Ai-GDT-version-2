@@ -58,7 +58,7 @@ class SmartAiCoordinatorTest {
         )
         assertTrue(tooFewRounds.isLocked)
         assertEquals(Outcome.DRAGON, tooFewRounds.outcome)
-        assertEquals("🐉 DRAGON · 59%", SmartAiCoordinator.formatDisplayLabel(tooFewRounds))
+        assertEquals("🐉 D · 59%", SmartAiCoordinator.formatDisplayLabel(tooFewRounds))
 
         val balanced = SmartAiCoordinator.decideOrPreserveLock(
             currentLock = SmartOverlayDecision(),
@@ -87,7 +87,7 @@ class SmartAiCoordinatorTest {
         assertEquals(17, dragonDecision.targetRoundNumber)
         assertEquals(Outcome.DRAGON, dragonDecision.outcome)
         assertEquals(59, dragonDecision.evidencePct)
-        assertEquals("🐉 DRAGON · 59%", SmartAiCoordinator.formatDisplayLabel(dragonDecision))
+        assertEquals("🐉 D · 59%", SmartAiCoordinator.formatDisplayLabel(dragonDecision))
 
         val tigerDecision = SmartAiCoordinator.decideOrPreserveLock(
             currentLock = SmartOverlayDecision(),
@@ -96,7 +96,7 @@ class SmartAiCoordinatorTest {
             gameplayPhase = GameplayPhase.BETTING_OR_IDLE,
             analysis = sampleAnalysis(leadingSignal = "TIGER LEAN", dragonShare = 31f, tigerShare = 61.7f)
         )
-        assertEquals("🐅 TIGER · 62%", SmartAiCoordinator.formatDisplayLabel(tigerDecision))
+        assertEquals("🐅 T · 62%", SmartAiCoordinator.formatDisplayLabel(tigerDecision))
 
         val tieDecision = SmartAiCoordinator.decideOrPreserveLock(
             currentLock = SmartOverlayDecision(),
@@ -105,7 +105,7 @@ class SmartAiCoordinatorTest {
             gameplayPhase = GameplayPhase.BETTING_OR_IDLE,
             analysis = sampleAnalysis(leadingSignal = "TIE ELEVATED", dragonShare = 38f, tigerShare = 38f, tieShare = 24f)
         )
-        assertEquals("🟰 TIE · 34%", SmartAiCoordinator.formatDisplayLabel(tieDecision))
+        assertEquals("🤝 = · 34%", SmartAiCoordinator.formatDisplayLabel(tieDecision))
     }
 
     @Test
