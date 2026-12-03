@@ -27,21 +27,22 @@ object SmartAiCoordinator {
         analysis: NextRoundAnalysisSnapshot?
     ): SmartOverlayDecision {
         if (observationStatus != ObservationStatus.OBSERVING) {
-            return wait("Screen observation is not actively running.")
+            return wait("Screen observation is not actively running.", analysis?.roundsAnalyzed ?: 0)
         }
         if (learningModeActive) {
-            return wait("Standard Learning is active; directional signals are suppressed.")
+            return wait("Standard Learning is active; directional signals are suppressed.", analysis?.roundsAnalyzed ?: 0)
         }
         val current = analysis ?: return wait(
             "Waiting for the backend's live ten-module next-round analysis."
         )
         if (current.roundsAnalyzed < MINIMUM_ROUNDS) {
             return wait(
-                "Building the sample: ${current.roundsAnalyzed}/$MINIMUM_ROUNDS recorded rounds."
+                "Building the sample: ${current.roundsAnalyzed}/$MINIMUM_ROUNDS recorded rounds.",
+                current.roundsAnalyzed
             )
         }
         if (current.isEvidenceLimited) {
-            return wait(current.evidenceLimitationNote.ifBlank { "The backend reports limited evidence." })
+            return wait(current.evidenceLimitationNote.ifBlank { "The backend reports limited evidence." }, current.roundsAnalyzed)
         }
 
         val outcome = when (current.leadingSignal) {
@@ -50,7 +51,8 @@ object SmartAiCoordinator {
             "TIE ELEVATED" -> Outcome.TIE
             else -> null
         } ?: return wait(
-            "The ten-module engine reports ${current.leadingSignal}; no clear next-round direction."
+            "The ten-module engine reports ${current.leadingSignal}; no clear next-round direction.",
+            current.roundsAnalyzed
         )
 
         val conflictText = if (current.isConflicted) {
@@ -78,12 +80,12 @@ object SmartAiCoordinator {
         )
     }
 
-    private fun wait(reason: String) = SmartOverlayDecision(
+    private fun wait(reason: String, roundsAnalyzed: Int = 0) = SmartOverlayDecision(
         isWaiting = true,
         outcome = null,
         modelScore = null,
         confidenceLabel = null,
-        roundsAnalyzed = 0,
+        roundsAnalyzed = roundsAnalyzed,
         isConflicted = false,
         reason = reason
     )
