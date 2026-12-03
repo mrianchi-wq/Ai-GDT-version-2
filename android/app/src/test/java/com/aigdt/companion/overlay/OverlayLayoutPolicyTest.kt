@@ -1,5 +1,6 @@
 package com.aigdt.companion.overlay
 
+import com.aigdt.companion.model.AnalysisSnapshot
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.SmartOverlayDecision
@@ -51,6 +52,32 @@ class OverlayLayoutPolicyTest {
         )
         assertEquals(900, clampedRotated.x)
         assertEquals(700, clampedRotated.y)
+    }
+
+    @Test
+    fun provisionalTopShareIsVisibleOnlyWithEnoughRoundsAndEligibility() {
+        val analysis = AnalysisSnapshot(
+            dragonModelShare = 52.4f,
+            tigerModelShare = 39.1f,
+            tieModelShare = 8.5f,
+            leadingSignal = "BALANCED / NEUTRAL",
+            analyticalStrength = 12f,
+            roundsAnalyzed = 8,
+            isEvidenceLimited = true,
+            disclaimer = "Statistical estimate only"
+        )
+
+        assertNull(OverlayLayoutPolicy.formatProvisionalPrediction(analysis, eligible = false))
+        assertNull(
+            OverlayLayoutPolicy.formatProvisionalPrediction(
+                analysis.copy(roundsAnalyzed = 4),
+                eligible = true
+            )
+        )
+        assertEquals(
+            Outcome.DRAGON to "🐉 DRAGON · TOP SHARE 52%",
+            OverlayLayoutPolicy.formatProvisionalPrediction(analysis, eligible = true)
+        )
     }
 
     @Test
