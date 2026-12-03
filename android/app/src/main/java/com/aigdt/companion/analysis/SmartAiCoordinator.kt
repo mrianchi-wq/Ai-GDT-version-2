@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
  * 5. Evidence percentages are calibrated model shares capped strictly below 100% (max 85%).
  */
 object SmartAiCoordinator {
-    const val MIN_ROUNDS_FOR_SIGNAL = 1
+    const val MIN_ROUNDS_FOR_SIGNAL = 3
     const val MAX_EVIDENCE_PCT = 85
 
     fun decideOrPreserveLock(
@@ -102,21 +102,6 @@ object SmartAiCoordinator {
                 analyticalStrength = analysis.analyticalStrength,
                 isConflicted = analysis.isConflicted,
                 reason = "Balanced signals across ${analysis.roundsAnalyzed} rounds; abstaining"
-            )
-        }
-
-        if (analysis.isConflicted && analysis.analyticalStrength < 18f) {
-            return SmartOverlayDecision(
-                targetRoundNumber = nextRoundNumber,
-                isWaiting = true,
-                isLocked = false,
-                dragonPct = analysis.dragonModelShare,
-                tigerPct = analysis.tigerModelShare,
-                tiePct = analysis.tieModelShare,
-                roundsAnalyzed = analysis.roundsAnalyzed,
-                analyticalStrength = analysis.analyticalStrength,
-                isConflicted = true,
-                reason = "Conflicted analytical modules (${analysis.roundsAnalyzed} rounds); waiting for clearer edge"
             )
         }
 
