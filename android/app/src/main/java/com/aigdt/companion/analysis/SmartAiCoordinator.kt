@@ -87,12 +87,8 @@ object SmartAiCoordinator {
             )
         }
 
-        val (candidateOutcome, rawShare) = when (analysis.leadingSignal) {
-            "DRAGON LEAN" -> Outcome.DRAGON to analysis.dragonModelShare
-            "TIGER LEAN" -> Outcome.TIGER to analysis.tigerModelShare
-            "TIE ELEVATED" -> Outcome.TIE to analysis.tieModelShare
-            else -> null to 0f
-        }
+        // B track uses its own independently implemented decision selector.
+        val (candidateOutcome, rawShare) = CardStateSelector.select(analysis, cardSummary)
 
         if (candidateOutcome == null) {
             return SmartOverlayDecision(
