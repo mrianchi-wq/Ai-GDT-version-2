@@ -88,7 +88,7 @@ object SmartAiCoordinator {
         }
 
         // C track uses its own independently implemented decision selector.
-        val (candidateOutcome, rawShare) = TemporalSignalSelector.select(analysis, cardSummary)
+        val (candidateOutcome, rawShare) = TemporalReasoningEngine.decide(analysis, cardSummary)
 
         if (candidateOutcome == null) {
             return SmartOverlayDecision(
