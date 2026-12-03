@@ -4,7 +4,9 @@ import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.model.RoundRecordPayload
+import com.aigdt.companion.model.StoredRound
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -48,6 +50,43 @@ class AiGdtDataEngineClient(
             }
         } catch (_: Exception) {
             false
+        }
+    }
+
+    /**
+     * Restore the selected session's real stored outcomes so the overlay does not
+     * restart with empty counters after the app/service is relaunched.
+     * Returns null on network/API failure; an empty list is a valid empty session.
+     */
+    suspend fun fetchSessionRounds(sessionId: String): List<StoredRound>? = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder()
+                .url("$baseUrl/api/sessions/$sessionId")
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val body = response.body?.string() ?: return@withContext null
+                val root = JsonParser.parseString(body).asJsonObject
+                val session = root.getAsJsonObject("session") ?: return@withContext null
+                val rounds = session.getAsJsonArray("rounds") ?: return@withContext emptyList()
+                rounds.mapNotNull { element ->
+                    runCatching {
+                        val item = element.asJsonObject
+                        val outcome = Outcome.valueOf(item.get("result").asString)
+                        val source = item.get("source")?.takeUnless { it.isJsonNull }?.asString
+                            ?.let { runCatching { RecordSource.valueOf(it) }.getOrNull() }
+                            ?: RecordSource.MANUAL
+                        val status = item.get("recognitionStatus")?.takeUnless { it.isJsonNull }?.asString
+                            ?.let { runCatching { RecognitionStatus.valueOf(it) }.getOrNull() }
+                            ?: RecognitionStatus.MANUAL_ENTRY
+                        val confidence = item.get("confidenceScore")?.takeUnless { it.isJsonNull }?.asFloat
+                        StoredRound(outcome, source, status, confidence)
+                    }.getOrNull()
+                }
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
