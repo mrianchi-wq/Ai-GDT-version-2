@@ -35,6 +35,7 @@ import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.recognition.CardRecognitionEngine
 import com.aigdt.companion.recognition.CardRoundRecord
 import com.aigdt.companion.recognition.CardRoundStore
+import com.aigdt.companion.recognition.ScreenRoundAnalyticsStore
 import com.aigdt.companion.recognition.GameCardCropper
 import com.aigdt.companion.recognition.LiveRoundDetector
 import com.aigdt.companion.recognition.PlayingCard
@@ -109,6 +110,7 @@ class ObservationForegroundService : LifecycleService() {
     private val cardRecognitionEngine = CardRecognitionEngine()
     private val liveRoundDetector = LiveRoundDetector()
     private val cardRoundStore by lazy { CardRoundStore(applicationContext) }
+    private val roundAnalyticsStore by lazy { ScreenRoundAnalyticsStore(applicationContext) }
     private val performanceStore by lazy { PredictionPerformanceStore(applicationContext) }
     private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
 
@@ -504,6 +506,17 @@ class ObservationForegroundService : LifecycleService() {
 
         val cardHistorySummary = withContext(Dispatchers.IO) {
             verifiedCardRecord?.let { cardRoundStore.addIfAbsent(it) }
+            runCatching {
+                roundAnalyticsStore.recordCompletedRound(
+                    sessionId = currentState.activeSessionId,
+                    roundNumber = newRounds,
+                    leftCard = dragonCard?.let { formatCardLabel(it) },
+                    rightCard = tigerCard?.let { formatCardLabel(it) },
+                    winner = outcome.name,
+                    rawHistory = historySignature.orEmpty(),
+                    confidence = confidence
+                )
+            }
             cardRoundStore.summary()
         }
 
