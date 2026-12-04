@@ -42,6 +42,11 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
           <div className="text-[11px] text-slate-400 mt-1">
             Rounds with active prior analytical signals
           </div>
+          <div className="text-[11px] text-slate-400 mt-2">
+            Master ensemble Brier: {learningState.compositeBrierScore != null
+              ? learningState.compositeBrierScore.toFixed(4)
+              : 'N/A'} · n={learningState.compositeBrierEvaluatedRounds ?? 0}
+          </div>
         </div>
 
         <div className="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
@@ -71,9 +76,12 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
             01. Independent Module Empirical Calibration Matrix
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Tracks directional calls made prior to each round against the actual outcome recorded.
+            Scores each module's saved three-way allocation from before a round against its actual outcome.
           </p>
         </div>
+        <p className="text-[11px] text-slate-400">
+          Normalized multiclass allocation Brier score: 0 is perfect and 1 is worst; lower is better. Module and master-ensemble scores use the three-way allocations saved before each outcome. Insufficient modules and older rounds without saved allocations are excluded.
+        </p>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
@@ -88,7 +96,7 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
                   Contrary Outcomes
                 </th>
                 <th className="py-2.5 px-4 text-right font-medium">Empirical Alignment %</th>
-                <th className="py-2.5 pl-4 text-right font-medium">Brier Calibration Score</th>
+                <th className="py-2.5 pl-4 text-right font-medium">Brier Score (0 best)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 font-mono tabular-nums">
@@ -106,7 +114,12 @@ export const LearningView: React.FC<LearningViewProps> = ({ session, analysis })
                       : 'INSUFFICIENT DATA'}
                   </td>
                   <td className="py-2.5 pl-4 text-right text-slate-300">
-                    {m.brierScore !== null ? m.brierScore.toFixed(4) : 'N/A'}
+                    {m.brierScore !== null ? (
+                      <>
+                        <span>{m.brierScore.toFixed(4)}</span>
+                        <span className="block text-[10px] text-slate-500">n={m.brierEvaluatedRounds ?? 0}</span>
+                      </>
+                    ) : 'N/A'}
                   </td>
                 </tr>
               ))}

@@ -46,6 +46,21 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<'CONSOLE' | 'LEARNING' | 'PERMISSIONS' | 'TEST_MODE' | 'OVERLAY_PREVIEW' | 'ANDROID_PROJECT'>('CONSOLE');
   const [manualNote, setManualNote] = useState('');
 
+  const historicalCounts: Record<Outcome, number> = session.rounds.reduce(
+    (counts, round) => {
+      counts[round.result] += 1;
+      return counts;
+    },
+    { DRAGON: 0, TIGER: 0, TIE: 0 } as Record<Outcome, number>
+  );
+  const historicalLeader = (['DRAGON', 'TIGER', 'TIE'] as Outcome[]).reduce(
+    (best, outcome) => historicalCounts[outcome] > historicalCounts[best] ? outcome : best,
+    'DRAGON'
+  );
+  const historicalLeaderPct = session.rounds.length > 0
+    ? (historicalCounts[historicalLeader] / session.rounds.length) * 100
+    : 0;
+
   // Observation Timer
   useEffect(() => {
     let timer: NodeJS.Timeout | null = null;
@@ -622,7 +637,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
 
             <div className="space-y-3 text-xs text-slate-300">
               <p className="leading-relaxed">
-                While <strong>Learning Mode</strong> is enabled, all directional Dragon, Tiger, and Tie suggestions are <strong>suppressed</strong> across both the main analytical interface and the native floating overlay.
+                While <strong>Learning Mode</strong> is enabled, Observation and standard analysis continue together. Verified outcomes are collected, and individual card ranks and suits are learned when the supported Yono screen profile is recognized. The strongest available model share remains visible with uncertainty labels.
               </p>
 
               <div className="p-3.5 rounded-xl border border-slate-800 bg-[#070B14] space-y-2 font-mono">
@@ -639,9 +654,9 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                   <span className="text-emerald-400 font-bold">{session.rounds.length} rounds</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Directional Suggestions:</span>
-                  <span className={learningModeActive ? 'text-amber-400 font-bold' : 'text-slate-400'}>
-                    {learningModeActive ? 'SUPPRESSED (SILENT OBSERVATION)' : 'NORMAL'}
+                  <span className="text-slate-400">Standard Learning:</span>
+                  <span className={learningModeActive ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
+                    {learningModeActive ? 'ACTIVE · OBSERVE + ANALYZE' : 'READY'}
                   </span>
                 </div>
               </div>
@@ -652,7 +667,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                     type="button"
                     onClick={() => {
                       setLearningModeActive(true);
-                      setStatusMessage('Learning Mode enabled. Suggestions suppressed for minimum 30 minutes.');
+                      setStatusMessage('Learning Mode enabled. Standard observation and analysis continue for at least 30 minutes.');
                     }}
                     className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 font-bold text-white text-xs font-display tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg"
                   >
@@ -663,7 +678,7 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                     type="button"
                     onClick={() => {
                       setLearningModeActive(false);
-                      setStatusMessage('Learning Mode disabled. Suggestions restored upon user control.');
+                      setStatusMessage('Learning Mode disabled. Standard analysis remains active.');
                     }}
                     className="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-slate-200 text-xs font-display tracking-wider uppercase flex items-center justify-center gap-2 border border-slate-700"
                   >
@@ -678,22 +693,22 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
             <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               <h2 className="text-sm font-bold text-white font-display uppercase tracking-wide">
-                Calibration Guarantees &amp; Safeguards
+                Learning &amp; Calibration Safeguards
               </h2>
             </div>
 
             <ul className="space-y-3 text-xs text-slate-300 leading-relaxed">
               <li className="flex items-start gap-2">
                 <span className="text-emerald-400 font-bold select-none">✓</span>
-                <span><strong>No directional bias:</strong> The companion collects optical or manual observations silently without pushing recommendations.</span>
+                <span><strong>Evidence-first learning:</strong> The companion records verified outcomes and supported card ranks/suits; incomplete card OCR is not saved as a verified card round.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-400 font-bold select-none">✓</span>
-                <span><strong>Strict 30-minute threshold:</strong> Ensures adequate empirical baseline before estimates can be restored.</span>
+                <span><strong>Standard learning scope:</strong> Studies historical outcomes and individual card ranks/suits without adding advanced sequence or combination learning.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-400 font-bold select-none">✓</span>
-                <span><strong>Restoration is user-controlled:</strong> Suggestions only resume after Learning Mode is turned OFF and explicitly authorized.</span>
+                <span><strong>Analysis stays visible:</strong> The strongest historical/model share remains visible during Learning Mode, but it is not a calibrated event probability.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-emerald-400 font-bold select-none">✓</span>
@@ -891,20 +906,18 @@ export const CompanionAndroidView: React.FC<CompanionAndroidViewProps> = ({
                         </div>
                       </div>
 
-                      {/* Experimental Estimates (Suppressed During Learning Mode) */}
+                      {/* Existing compact estimate preview; no layout or styling changes. */}
                       <div className="p-2 rounded-lg bg-[#0B1120] border border-slate-800 text-[10px] font-mono">
                         <div className="text-[9px] font-bold text-amber-400 uppercase">
-                          {learningModeActive ? 'LEARNING MODE (30m)' : 'EXPERIMENTAL ESTIMATE'}
+                          {learningModeActive ? 'LEARNING ANALYSIS (30m)' : 'HISTORICAL LEADER'}
                         </div>
                         <div className="text-xs font-bold text-sky-300 mt-0.5">
-                          {learningModeActive
-                            ? 'Suggestions suppressed (Silent calibration)'
-                            : session.rounds.length < 5
+                          {session.rounds.length < 5
                             ? 'INSUFFICIENT DATA (< 5 rounds)'
-                            : 'D: 46% | T: 46% | Tie: 8% (Uncertain)'}
+                            : `${historicalLeader} · ${historicalLeaderPct.toFixed(1)}% HISTORICAL SHARE`}
                         </div>
                         <div className="text-[8px] text-slate-500 mt-0.5">
-                          Empirical signal only. Historical patterns cannot guarantee future outcomes.
+                          Historical share only; not a calibrated next-round probability.
                         </div>
                       </div>
 

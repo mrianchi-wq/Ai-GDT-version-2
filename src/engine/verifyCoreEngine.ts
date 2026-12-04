@@ -22,6 +22,7 @@ import {
   computeScenarioProjections,
   evaluateAndAppendRound,
   recomputeLearningState,
+  computeMulticlassBrierScore,
   createInitialLearningState,
   createInitialObservationState,
   validateAndParseImportPayload,
@@ -294,6 +295,100 @@ assert(extremeReport.nextRound.tigerSignalPct > 0.0, 'Tiger signal remains above
 assert(extremeReport.nextRound.tieSignalPct > 0.0, 'Tie signal remains above 0%');
 assert(extremeReport.nextRound.confidenceScore < 100.0, 'Confidence score strictly below 100%');
 assert(extremeReport.nextRound.disclaimer.length > 0, 'Mandatory statistical disclaimer is present');
+
+// ---------------------------------------------------------------------------
+// TEST 11: PROPER MULTICLASS BRIER SCORING
+// ---------------------------------------------------------------------------
+console.log('11. Testing True Multiclass Brier Scoring...');
+const perfectBrier = computeMulticlassBrierScore(
+  { dragonPct: 100, tigerPct: 0, tiePct: 0 },
+  'DRAGON'
+);
+const wrongBrier = computeMulticlassBrierScore(
+  { dragonPct: 0, tigerPct: 100, tiePct: 0 },
+  'DRAGON'
+);
+const normalizedBrier = computeMulticlassBrierScore(
+  { dragonPct: 20, tigerPct: 30, tiePct: 50 },
+  'TIE'
+);
+assert(perfectBrier === 0, 'Perfect one-hot forecast has zero Brier score');
+assert(wrongBrier === 1, 'Completely wrong one-hot forecast has normalized Brier score 1');
+assert(normalizedBrier === 0.19, 'Brier score normalizes probability allocations before scoring');
+assert(
+  computeMulticlassBrierScore({ dragonPct: Number.NaN, tigerPct: 50, tiePct: 50 }, 'DRAGON') === null,
+  'Invalid probability values are rejected'
+);
+
+const legacyRound: RoundRecord = {
+  id: 'LEGACY-ROUND-1',
+  sessionId: 'LEGACY-SESSION',
+  roundNumber: 1,
+  result: 'DRAGON',
+  timestamp: new Date().toISOString(),
+  moduleSignalsAtEntry: { MOD_01_PROBABILITY: 'DRAGON LEAN' },
+};
+const legacyLearning = recomputeLearningState([legacyRound]);
+assert(
+  legacyLearning.modulePerformance.MOD_01_PROBABILITY.brierScore === null,
+  'Legacy categorical signals are not assigned fabricated Brier scores'
+);
+assert(
+  legacyLearning.modulePerformance.MOD_01_PROBABILITY.brierEvaluatedRounds === 0,
+  'Legacy records without saved probability allocations are excluded from Brier sample count'
+);
+
+const forecastSession = createMockSession('FORECAST-01', ['DRAGON', 'TIGER', 'TIE', 'DRAGON']);
+assert(
+  forecastSession.rounds.every((round) => !!round.moduleProbabilityAllocationsAtEntry),
+  'Each new round stores module allocations from before its outcome was recorded'
+);
+assert(
+  forecastSession.rounds.every((round) => !!round.compositeProbabilityAllocationAtEntry),
+  'Each new round stores the master ensemble allocation from before its outcome'
+);
+assert(
+  forecastSession.learningState.compositeBrierEvaluatedRounds === forecastSession.rounds.length,
+  'Master ensemble Brier score evaluates every saved pre-result forecast'
+);
+assert(
+  forecastSession.learningState.totalEvaluatedRounds === forecastSession.rounds.length,
+  'Master ensemble forecasts are included in the overall evaluated-round count'
+);
+const eligibleModuleForecast: RoundRecord = {
+  id: 'ELIGIBLE-MODULE-FORECAST',
+  sessionId: 'ELIGIBLE-MODULE-SESSION',
+  roundNumber: 1,
+  result: 'DRAGON',
+  timestamp: new Date().toISOString(),
+  moduleSignalsAtEntry: { MOD_01_PROBABILITY: 'DRAGON LEAN' },
+  moduleProbabilityAllocationsAtEntry: {
+    MOD_01_PROBABILITY: { dragonPct: 60, tigerPct: 30, tiePct: 10 },
+  },
+};
+const eligibleModuleLearning = recomputeLearningState([eligibleModuleForecast]);
+assert(
+  eligibleModuleLearning.modulePerformance.MOD_01_PROBABILITY.brierEvaluatedRounds === 1 &&
+    eligibleModuleLearning.modulePerformance.MOD_01_PROBABILITY.brierScore !== null,
+  'Eligible module Brier evaluation uses its saved pre-result allocation'
+);
+
+const insufficientForecast: RoundRecord = {
+  id: 'INSUFFICIENT-FORECAST',
+  sessionId: 'INSUFFICIENT-SESSION',
+  roundNumber: 1,
+  result: 'TIGER',
+  timestamp: new Date().toISOString(),
+  moduleSignalsAtEntry: { MOD_01_PROBABILITY: 'INSUFFICIENT DATA' },
+  moduleProbabilityAllocationsAtEntry: {
+    MOD_01_PROBABILITY: { dragonPct: 46.3, tigerPct: 46.3, tiePct: 7.4 },
+  },
+};
+const insufficientLearning = recomputeLearningState([insufficientForecast]);
+assert(
+  insufficientLearning.modulePerformance.MOD_01_PROBABILITY.brierScore === null,
+  'Insufficient modules are not scored using placeholder baseline allocations'
+);
 
 // ---------------------------------------------------------------------------
 // REPORT TEST SUMMARY

@@ -17,6 +17,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.aigdt.companion.R
+import com.aigdt.companion.model.AnalysisStatus
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
@@ -40,7 +41,7 @@ import kotlinx.coroutines.launch
  * - Close / Dismiss button
  * - Start / Pause / Resume / Stop Observation controls
  * - Dragon / Tiger / Tie counts & historical percentages
- * - Experimental, clearly labeled estimates (suppressed during Learning Mode)
+ * - Experimental estimates and a historical leader, including during Learning Mode
  * - Anti-duplicate entry safeguard
  */
 class FloatingOverlayService : Service() {
@@ -175,19 +176,52 @@ class FloatingOverlayService : Service() {
                     lastDetectionConfidence = 1.0f,
                     lastDetectionTimestampMs = System.currentTimeMillis(),
                     totalRoundsObserved = newRounds,
-                    stats = updatedStats
+                    lastDetectionRawText = "MANUAL: ${outcome.name}",
+                    stats = updatedStats,
+                    learningMode = if (it.learningMode.isEnabled) {
+                        it.learningMode.copy(
+                            roundsCollectedDuringLearning = it.learningMode.roundsCollectedDuringLearning + 1
+                        )
+                    } else it.learningMode,
+                    analysisStatus = AnalysisStatus.THINKING,
+                    lastAnalysisDurationMs = 0L,
+                    analysisDisclaimer = "Analysing Dragon, Tiger and Tie; comparing all 10 analytical modules."
                 )
             }
 
             scope.launch {
                 apiClient.updateBaseUrl(state.backendUrl)
-                apiClient.recordRound(
+                val startedAt = System.currentTimeMillis()
+                val snapshot = apiClient.recordRoundWithAnalysis(
                     sessionId = state.activeSessionId,
                     outcome = outcome,
                     source = RecordSource.MANUAL,
                     recognitionStatus = RecognitionStatus.MANUAL_ENTRY,
                     confidence = 1.0f
                 )
+                val durationMs = System.currentTimeMillis() - startedAt
+                ObservationForegroundService.updateState { current ->
+                    if (snapshot != null) {
+                        current.copy(
+                            stats = current.stats.copy(
+                                experimentalDragonEstimate = snapshot.dragonModelShare,
+                                experimentalTigerEstimate = snapshot.tigerModelShare,
+                                experimentalTieEstimate = snapshot.tieModelShare,
+                                estimateSampleExplanation = snapshot.disclaimer,
+                                isEvidenceLimited = snapshot.isEvidenceLimited
+                            ),
+                            analysisStatus = AnalysisStatus.READY_WAITING_FOR_TIMING,
+                            lastAnalysisDurationMs = durationMs,
+                            analysisDisclaimer = "${snapshot.disclaimer} Completed in ${durationMs} ms. Waiting for a reliable game countdown; this is not a timed final prediction."
+                        )
+                    } else {
+                        current.copy(
+                            analysisStatus = AnalysisStatus.DELAYED,
+                            lastAnalysisDurationMs = durationMs,
+                            analysisDisclaimer = "No fresh analysis result returned. No new candidate is displayed."
+                        )
+                    }
+                }
             }
         }
 
@@ -287,27 +321,98 @@ class FloatingOverlayService : Service() {
                         RecognitionStatus.MANUAL_ENTRY -> "MANUAL: ${state.lastDetectedOutcome?.name ?: "—"}"
                     }
 
-                    // 5. Smart Estimates (Strictly Suppressed During Learning Mode)
-                    if (state.learningMode.isEnabled) {
-                        estimateHeader.text = "LEARNING MODE ACTIVE"
-                        estimateText.text = "Directional suggestions suppressed (${state.learningMode.totalElapsedMinutes}m elapsed)"
-                        estimateText.setTextColor(0xFF94A3B8.toInt())
-                        estimateDisclaimer.text = "Analysis runs silently. Minimum learning duration: 30 minutes."
-                    } else {
-                        estimateHeader.text = "EXPERIMENTAL ESTIMATE (UNCERTAIN)"
-                        if (rounds < 5) {
-                            estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
-                            estimateText.setTextColor(0xFF94A3B8.toInt())
-                            estimateDisclaimer.text = "Sample size too small. Past sequences cannot guarantee future outcomes."
-                        } else {
-                            val dEst = stats.experimentalDragonEstimate ?: stats.dragonPct
-                            val tEst = stats.experimentalTigerEstimate ?: stats.tigerPct
-                            val eEst = stats.experimentalTieEstimate ?: stats.tiePct
-                            estimateText.text = "D: ${dEst.toInt()}% | T: ${tEst.toInt()}% | Tie: ${eEst.toInt()}%"
+                    // 5. Learning and observation stay active together. Show only the
+                    // strongest available historical/experimental candidate; never label
+                    // historical frequency as a calibrated win probability.
+                    val hasExperimentalEstimate =
+                        stats.experimentalDragonEstimate != null &&
+                        stats.experimentalTigerEstimate != null &&
+                        stats.experimentalTieEstimate != null
+                    val dEst = stats.experimentalDragonEstimate ?: stats.dragonPct
+                    val tEst = stats.experimentalTigerEstimate ?: stats.tigerPct
+                    val eEst = stats.experimentalTieEstimate ?: stats.tiePct
+                    val leader = listOf(
+                        Outcome.DRAGON to dEst,
+                        Outcome.TIGER to tEst,
+                        Outcome.TIE to eEst
+                    ).maxByOrNull { it.second }
+
+                    when (state.analysisStatus) {
+                        AnalysisStatus.THINKING -> {
+                            estimateHeader.text = "THINKING..."
+                            estimateText.text = "Analysing Dragon · Tiger · Tie"
                             estimateText.setTextColor(0xFF38BDF8.toInt())
-                            estimateDisclaimer.text = "Empirical signal only. Historical frequencies cannot guarantee future outcomes."
+                            estimateDisclaimer.text = "Comparing all 10 analytical modules and calculating the strongest model share."
+                        }
+                        AnalysisStatus.DELAYED -> {
+                            estimateHeader.text = "ANALYSIS DELAYED"
+                            estimateText.text = "NO FRESH CANDIDATE"
+                            estimateText.setTextColor(0xFF94A3B8.toInt())
+                            estimateDisclaimer.text = state.analysisDisclaimer
+                        }
+                        AnalysisStatus.READY_WAITING_FOR_TIMING -> {
+                            estimateHeader.text = if (state.learningMode.isEnabled) {
+                                "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
+                            } else {
+                                "ANALYSIS READY · WAITING FOR TIMING"
+                            }
+                            if (rounds < 5 || leader == null) {
+                                estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
+                                estimateText.setTextColor(0xFF94A3B8.toInt())
+                            } else {
+                                val label = when (leader.first) {
+                                    Outcome.DRAGON -> "DRAGON"
+                                    Outcome.TIGER -> "TIGER"
+                                    Outcome.TIE -> "TIE"
+                                }
+                                estimateText.text = "$label · ${leader.second.toInt()}%"
+                                estimateText.setTextColor(0xFF38BDF8.toInt())
+                            }
+                            estimateDisclaimer.text = state.analysisDisclaimer
+                        }
+                        AnalysisStatus.WAITING_FOR_DATA -> {
+                            estimateHeader.text = if (state.learningMode.isEnabled) {
+                                "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
+                            } else if (hasExperimentalEstimate) {
+                                "EXPERIMENTAL LEADER (UNCERTAIN)"
+                            } else {
+                                "HISTORICAL LEADER (NOT A PREDICTION)"
+                            }
+                            if (rounds < 5 || leader == null) {
+                                estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
+                                estimateText.setTextColor(0xFF94A3B8.toInt())
+                                estimateDisclaimer.text = "Collect verified rounds. No reliable directional edge is established."
+                            } else {
+                                val label = when (leader.first) {
+                                    Outcome.DRAGON -> "DRAGON"
+                                    Outcome.TIGER -> "TIGER"
+                                    Outcome.TIE -> "TIE"
+                                }
+                                estimateText.text = "$label · ${leader.second.toInt()}%"
+                                estimateText.setTextColor(0xFF38BDF8.toInt())
+                                estimateDisclaimer.text = if (hasExperimentalEstimate) {
+                                    "Experimental model share; not a calibrated event probability."
+                                } else {
+                                    "Historical outcome share only; not a prediction or calibrated probability."
+                                }
+                            }
                         }
                     }
+
+                    // Keep card-learning feedback inside the existing disclaimer line;
+                    // preserve the established overlay layout and controls.
+                    val cardNote = if (
+                        state.cardRoundsRecorded > 0 &&
+                        state.lastDragonCardLabel != null &&
+                        state.lastTigerCardLabel != null
+                    ) {
+                        " · Cards D:${state.lastDragonCardLabel} T:${state.lastTigerCardLabel} · Verified ${state.cardRoundsRecorded}"
+                    } else if (state.cardRoundsRecorded > 0) {
+                        " · Verified card rounds: ${state.cardRoundsRecorded}"
+                    } else {
+                        ""
+                    }
+                    estimateDisclaimer.text = estimateDisclaimer.text.toString() + cardNote
 
                     // 6. Minimized summary
                     miniSummary.text = "AI GDT · R#$rounds · D:${stats.dragonCount} T:${stats.tigerCount}"

@@ -129,9 +129,9 @@ export const NextRoundAnalysisCard: React.FC<NextRoundAnalysisCardProps> = ({
       {/* 3-Way Statistical Signal Gauge (Dragon, Tiger, Tie) */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs text-slate-300 font-mono tabular-nums">
-          <span className="text-blue-400 font-bold">DRAGON: {dragonSignalPct.toFixed(1)}%</span>
-          <span className="text-emerald-400 font-bold">TIE: {tieSignalPct.toFixed(1)}%</span>
-          <span className="text-amber-400 font-bold">TIGER: {tigerSignalPct.toFixed(1)}%</span>
+          <span className="text-blue-400 font-bold">DRAGON MODEL SHARE: {dragonSignalPct.toFixed(1)}%</span>
+          <span className="text-emerald-400 font-bold">TIE MODEL SHARE: {tieSignalPct.toFixed(1)}%</span>
+          <span className="text-amber-400 font-bold">TIGER MODEL SHARE: {tigerSignalPct.toFixed(1)}%</span>
         </div>
 
         {/* Proportional Signal Bar */}
@@ -154,8 +154,8 @@ export const NextRoundAnalysisCard: React.FC<NextRoundAnalysisCardProps> = ({
         </div>
 
         <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-          <span>Ensemble of 10 Independent Modules</span>
-          <span>Normalized Sum: 100.0%</span>
+          <span>Weighted ensemble of analytical modules</span>
+          <span>Normalized model allocation: 100.0%</span>
         </div>
       </div>
 
@@ -165,13 +165,13 @@ export const NextRoundAnalysisCard: React.FC<NextRoundAnalysisCardProps> = ({
         <div className="rounded-xl border border-blue-500/30 bg-blue-950/20 p-3.5 space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-blue-300 font-display">DRAGON SIGNAL</span>
-            <span className="text-[10px] font-mono text-blue-400">P(D)</span>
+            <span className="text-[10px] font-mono text-blue-400">MODEL SHARE</span>
           </div>
           <div className="text-2xl font-bold font-mono tabular-nums text-blue-200">
             {dragonSignalPct.toFixed(1)}%
           </div>
           <p className="text-[11px] text-slate-400 leading-tight">
-            Independent module ensemble combining Bayesian empirical frequencies, Markov transitions, and run cadence.
+            Weighted model allocation using historical frequencies, transitions, and run cadence; not a calibrated probability.
           </p>
         </div>
 
@@ -179,13 +179,13 @@ export const NextRoundAnalysisCard: React.FC<NextRoundAnalysisCardProps> = ({
         <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3.5 space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-300 font-display">TIGER SIGNAL</span>
-            <span className="text-[10px] font-mono text-amber-400">P(T)</span>
+            <span className="text-[10px] font-mono text-amber-400">MODEL SHARE</span>
           </div>
           <div className="text-2xl font-bold font-mono tabular-nums text-amber-200">
             {tigerSignalPct.toFixed(1)}%
           </div>
           <p className="text-[11px] text-slate-400 leading-tight">
-            Independent module ensemble evaluating symmetry tests, streak survival rates, and scenario projections.
+            Weighted model allocation using statistical tests, streak history, and scenario projections; not a calibrated probability.
           </p>
         </div>
 
@@ -193,13 +193,13 @@ export const NextRoundAnalysisCard: React.FC<NextRoundAnalysisCardProps> = ({
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3.5 space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-emerald-300 font-display">TIE SIGNAL</span>
-            <span className="text-[10px] font-mono text-emerald-400">P(Tie)</span>
+            <span className="text-[10px] font-mono text-emerald-400">MODEL SHARE</span>
           </div>
           <div className="text-2xl font-bold font-mono tabular-nums text-emerald-200">
             {tieSignalPct.toFixed(1)}%
           </div>
           <p className="text-[11px] text-slate-400 leading-tight">
-            Theoretical baseline 7.47% adjusted for session tie clustering and transition elevation.
+            Theoretical baseline reference with historical tie-frequency adjustments; not a calibrated probability.
           </p>
         </div>
       </div>

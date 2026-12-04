@@ -1,6 +1,7 @@
 package com.aigdt.companion.network
 
 import android.content.Context
+import com.aigdt.companion.model.AnalysisSnapshot
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
@@ -33,7 +34,6 @@ class AiGdtDataEngineClient(
     private val secureTokenStore = SecureTokenStore(appContext)
     private val client = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
     private val gson = Gson()
@@ -163,6 +163,105 @@ class AiGdtDataEngineClient(
             response.use { it.isSuccessful }
         } catch (_: Exception) {
             false
+        }
+    }
+
+    /**
+     * Records a round and returns the server's freshly computed ten-module analysis.
+     * A failed request or malformed analysis returns null; callers must not reuse a stale candidate as new.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun recordRoundWithAnalysis(
+        sessionId: String,
+        outcome: Outcome,
+        source: RecordSource,
+        recognitionStatus: RecognitionStatus,
+        confidence: Float?
+    ): AnalysisSnapshot? = withContext(Dispatchers.IO) {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        sdf.timeZone = TimeZone.getTimeZone("UTC")
+        val isoTimestamp = sdf.format(Date())
+        val payloadMap = mapOf(
+            "result" to outcome.name,
+            "timestamp" to isoTimestamp,
+            "source" to source.name,
+            "recognitionStatus" to recognitionStatus.name,
+            "confidenceScore" to confidence
+        )
+        val response = executeForActiveSessionJson(
+            bodyJson = gson.toJson(payloadMap),
+            path = { id -> "/api/sessions/$id/rounds" }
+        ) ?: return@withContext null
+
+        val nextRound = response.optJSONObject("analysis")?.optJSONObject("nextRound")
+            ?: return@withContext null
+        val rawDragon = nextRound.optDouble("dragonSignalPct", Double.NaN)
+        val rawTiger = nextRound.optDouble("tigerSignalPct", Double.NaN)
+        val rawTie = nextRound.optDouble("tieSignalPct", Double.NaN)
+        val rawValues = listOf(rawDragon, rawTiger, rawTie)
+        if (rawValues.any { !it.isFinite() || it < 0.0 }) return@withContext null
+        val total = rawValues.sum()
+        if (!total.isFinite() || total <= 0.0) return@withContext null
+
+        val dragon = (rawDragon / total * 100.0).toFloat()
+        val tiger = (rawTiger / total * 100.0).toFloat()
+        val tie = 100f - dragon - tiger
+        if (listOf(dragon, tiger, tie).any { !it.isFinite() || it < 0f }) return@withContext null
+
+        val strength = nextRound.optDouble("confidenceScore", 0.0).toFloat()
+        AnalysisSnapshot(
+            dragonModelShare = dragon,
+            tigerModelShare = tiger,
+            tieModelShare = tie,
+            leadingSignal = nextRound.optString("leadingSignal", "BALANCED / NEUTRAL"),
+            analyticalStrength = strength.takeIf { it.isFinite() } ?: 0f,
+            roundsAnalyzed = nextRound.optInt("roundsAnalyzed", 0).coerceAtLeast(0),
+            isEvidenceLimited = nextRound.optBoolean("isEvidenceLimited", true),
+            disclaimer = nextRound.optString(
+                "disclaimer",
+                "Uncalibrated model allocation only; not a guaranteed outcome."
+            )
+        )
+    }
+
+    private fun executeForActiveSessionJson(
+        bodyJson: String,
+        path: (String) -> String
+    ): JSONObject? {
+var auth = ensureSessionBlocking() ?: return null
+
+        fun buildRequest(session: AuthSession): Request {
+            val body = bodyJson.toRequestBody(jsonMediaType)
+            return Request.Builder()
+                .url("$baseUrl${path(session.sessionId)}")
+                .header("Authorization", "Bearer ${session.token}")
+                .post(body)
+                .build()
+        }
+
+        fun execute(session: AuthSession): okhttp3.Response {
+            return client.newCall(buildRequest(session)).execute()
+        }
+
+        return try {
+            var response = execute(auth)
+            if (response.code == 401) {
+                response.close()
+                auth = ensureSessionBlocking(forceRefresh = true) ?: return null
+                response = execute(auth)
+            } else if (response.code == 404) {
+                response.close()
+                secureTokenStore.clearSessionId()
+                auth = ensureSessionBlocking() ?: return null
+                response = execute(auth)
+            }
+            response.use { result ->
+                if (!result.isSuccessful) return null
+                val body = result.body?.string() ?: return null
+                JSONObject(body)
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

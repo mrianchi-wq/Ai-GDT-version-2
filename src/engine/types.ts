@@ -19,6 +19,9 @@ export interface RoundRecord {
   timestamp: string;
   observedCompositeSignal?: SignalDirection;
   moduleSignalsAtEntry?: Record<string, SignalDirection>;
+  /** Normalized model allocations captured before this round's result was known. */
+  moduleProbabilityAllocationsAtEntry?: Record<string, ModuleSignals>;
+  compositeProbabilityAllocationAtEntry?: ModuleSignals;
   source?: 'OBSERVED' | 'MANUAL';
   recognitionStatus?: 'CONFIRMED' | 'INSUFFICIENT_DATA' | 'MANUAL_ENTRY';
   confidenceScore?: number;
@@ -54,10 +57,13 @@ export interface ModulePerformanceRecord {
   contraryCount: number;
   alignmentRatePct: number | null;
   brierScore: number | null;
+  brierEvaluatedRounds: number;
 }
 
 export interface LearningState {
   totalEvaluatedRounds: number;
+  compositeBrierScore: number | null;
+  compositeBrierEvaluatedRounds: number;
   modulePerformance: Record<string, ModulePerformanceRecord>;
   evaluationLog: Array<{
     roundNumber: number;

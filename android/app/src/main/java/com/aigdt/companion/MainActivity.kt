@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aigdt.companion.model.AnalysisStatus
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
 import com.aigdt.companion.model.RecognitionStatus
@@ -151,13 +152,44 @@ class MainActivity : ComponentActivity() {
                                 onToggleOverlay = { toggleOverlayWorkflow() },
                                 onManualRecord = { outcome ->
                                     coroutineScope.launch {
-                                        apiClient.recordRound(
+                                        ObservationForegroundService.updateState {
+                                            it.copy(
+                                                analysisStatus = AnalysisStatus.THINKING,
+                                                lastAnalysisDurationMs = 0L,
+                                                analysisDisclaimer = "Analysing Dragon, Tiger and Tie; comparing all 10 analytical modules."
+                                            )
+                                        }
+                                        val startedAt = System.currentTimeMillis()
+                                        val snapshot = apiClient.recordRoundWithAnalysis(
                                             sessionId = state.activeSessionId,
                                             outcome = outcome,
                                             source = RecordSource.MANUAL,
                                             recognitionStatus = RecognitionStatus.MANUAL_ENTRY,
                                             confidence = 1.0f
                                         )
+                                        val durationMs = System.currentTimeMillis() - startedAt
+                                        ObservationForegroundService.updateState { current ->
+                                            if (snapshot != null) {
+                                                current.copy(
+                                                    stats = current.stats.copy(
+                                                        experimentalDragonEstimate = snapshot.dragonModelShare,
+                                                        experimentalTigerEstimate = snapshot.tigerModelShare,
+                                                        experimentalTieEstimate = snapshot.tieModelShare,
+                                                        estimateSampleExplanation = snapshot.disclaimer,
+                                                        isEvidenceLimited = snapshot.isEvidenceLimited
+                                                    ),
+                                                    analysisStatus = AnalysisStatus.READY_WAITING_FOR_TIMING,
+                                                    lastAnalysisDurationMs = durationMs,
+                                                    analysisDisclaimer = "${snapshot.disclaimer} Completed in ${durationMs} ms. Waiting for a reliable game countdown; this is not a timed final prediction."
+                                                )
+                                            } else {
+                                                current.copy(
+                                                    analysisStatus = AnalysisStatus.DELAYED,
+                                                    lastAnalysisDurationMs = durationMs,
+                                                    analysisDisclaimer = "No fresh analysis result returned. No new candidate is displayed."
+                                                )
+                                            }
+                                        }
                                         ObservationForegroundService.updateState {
                                             val newRounds = it.totalRoundsObserved + 1
                                             val curStats = it.stats
@@ -173,7 +205,13 @@ class MainActivity : ComponentActivity() {
                                                 lastDetectedOutcome = outcome,
                                                 lastAutoRecordedOutcome = outcome,
                                                 lastDetectionStatus = RecognitionStatus.MANUAL_ENTRY,
+                                                lastDetectionRawText = "MANUAL: ${outcome.name}",
                                                 totalRoundsObserved = newRounds,
+                                                learningMode = if (it.learningMode.isEnabled) {
+                                                    it.learningMode.copy(
+                                                        roundsCollectedDuringLearning = it.learningMode.roundsCollectedDuringLearning + 1
+                                                    )
+                                                } else it.learningMode,
                                                 stats = curStats.copy(
                                                     totalRounds = newRounds,
                                                     dragonCount = newD,
@@ -635,7 +673,7 @@ fun LearningModeScreen(
                 )
 
                 Text(
-                    text = "While Learning Mode is ON, all directional Dragon, Tiger, and Tie suggestions are suppressed in both the main app and floating overlay. Historical analysis continues without influencing user choices.",
+                    text = "While Learning Mode is ON, Observation and standard historical analysis continue together. Verified outcomes are collected, and individual card ranks and suits are learned when the supported Yono screen profile is recognized. Historical shares remain descriptive, not calibrated predictions.",
                     color = Color.LightGray,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
@@ -661,7 +699,7 @@ fun LearningModeScreen(
 
                 if (learning.isEnabled && !minimumReached) {
                     Text(
-                        text = "Minimum period in progress. Directional suggestions remain locked until 30 minutes have elapsed.",
+                        text = "Minimum learning period in progress. Verified outcomes continue to be collected and evaluated.",
                         color = Color(0xFFF59E0B),
                         fontSize = 11.sp
                     )

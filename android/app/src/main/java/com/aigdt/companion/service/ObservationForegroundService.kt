@@ -19,6 +19,7 @@ import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.aigdt.companion.MainActivity
+import com.aigdt.companion.model.AnalysisStatus
 import com.aigdt.companion.model.CompanionObservationState
 import com.aigdt.companion.model.ObservationStatus
 import com.aigdt.companion.model.Outcome
@@ -26,6 +27,13 @@ import com.aigdt.companion.model.RecognitionStatus
 import com.aigdt.companion.model.RecordSource
 import com.aigdt.companion.network.AiGdtDataEngineClient
 import com.aigdt.companion.recognition.ResultRecognitionEngine
+import com.aigdt.companion.recognition.CardRecognitionEngine
+import com.aigdt.companion.recognition.CardRoundRecord
+import com.aigdt.companion.recognition.CardRoundStore
+import com.aigdt.companion.recognition.GameCardCropper
+import com.aigdt.companion.recognition.PlayingCard
+import com.aigdt.companion.recognition.YonoDragonTigerPortraitProfile
+import com.aigdt.companion.recognition.HistoryStripRoundGate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,6 +77,8 @@ class ObservationForegroundService : LifecycleService() {
     private var observationLoopJob: Job? = null
 
     private val recognitionEngine = ResultRecognitionEngine()
+    private val cardRecognitionEngine = CardRecognitionEngine()
+    private val cardRoundStore by lazy { CardRoundStore(applicationContext) }
     private val apiClient by lazy { AiGdtDataEngineClient(applicationContext) }
 
     override fun onCreate() {
@@ -93,6 +103,8 @@ class ObservationForegroundService : LifecycleService() {
                         backendUrl = backendUrl,
                         lastDetectedOutcome = null,
                         lastAutoRecordedOutcome = null,
+                        lastAutoHistorySignature = null,
+                        lastDetectionRawText = "",
                         lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
                         lastDetectionTimestampMs = 0L
                     )
@@ -197,17 +209,30 @@ class ObservationForegroundService : LifecycleService() {
                         try {
                             bitmap.copyPixelsFromBuffer(buffer)
 
-                            // Analyze frame with ML Kit OCR
-                            val observationResult = recognitionEngine.analyzeFrame(bitmap)
-                            if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
-                                handleDetectedOutcome(observationResult.outcome, observationResult.confidence)
-                            } else {
-                                updateState {
-                                    it.copy(
-                                        lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
-                                        lastDetectionTimestampMs = System.currentTimeMillis()
+                            // Exclude ImageReader row padding before applying normalized
+                            // screen coordinates; OCR must see only actual visible pixels.
+                            val frameBitmap = Bitmap.createBitmap(bitmap, 0, 0, image.width, image.height)
+                            try {
+                                val observationResult = recognitionEngine.analyzeFrame(frameBitmap)
+                                if (observationResult.status == RecognitionStatus.CONFIRMED && observationResult.outcome != null) {
+                                    handleDetectedOutcome(
+                                        observationResult.outcome,
+                                        observationResult.confidence,
+                                        observationResult.rawText.takeIf { it.startsWith("HISTORY:") },
+                                        observationResult.cardProfileId,
+                                        frameBitmap
                                     )
+                                } else {
+                                    updateState {
+                                        it.copy(
+                                            lastDetectionStatus = RecognitionStatus.INSUFFICIENT_DATA,
+                                            lastDetectionRawText = observationResult.rawText,
+                                            lastDetectionTimestampMs = System.currentTimeMillis()
+                                        )
+                                    }
                                 }
+                            } finally {
+                                frameBitmap.recycle()
                             }
                         } finally {
                             bitmap.recycle()
@@ -222,19 +247,93 @@ class ObservationForegroundService : LifecycleService() {
         }
     }
 
-    private fun handleDetectedOutcome(outcome: Outcome, confidence: Float) {
+    private suspend fun handleDetectedOutcome(
+        outcome: Outcome,
+        confidence: Float,
+        historySignature: String?,
+        cardProfileId: String?,
+        frameBitmap: Bitmap
+    ) {
         val currentState = _observationState.value
-        // A stable result label can remain visible for an entire round. Never
-        // count it again merely because a time-based cooldown expired: that
-        // creates phantom rounds from repeated screen captures. A new distinct
-        // result re-arms automatic recording. Consecutive identical outcomes
-        // must be entered manually because OCR alone cannot identify the round
-        // boundary reliably.
-        if (currentState.lastAutoRecordedOutcome == outcome) {
-            return
-        }
+        // A changed visible history signature identifies a new round even when
+        // two consecutive outcomes match. If the history strip is unavailable,
+        // retain the conservative distinct-outcome fallback.
+        if (!HistoryStripRoundGate.shouldRecord(
+                previousSignature = currentState.lastAutoHistorySignature,
+                nextSignature = historySignature,
+                previousOutcome = currentState.lastAutoRecordedOutcome,
+                nextOutcome = outcome
+            )
+        ) return
 
         val newRounds = currentState.totalRoundsObserved + 1
+
+        // Card OCR is limited to the known Yono portrait card-face regions.
+        // Save only when both cards parse and their rank-derived result matches
+        // the independently recognized visible history outcome.
+        val recognizedCards = if (cardProfileId == YonoDragonTigerPortraitProfile.PROFILE_ID) {
+            val dragonCrop = runCatching {
+                GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.dragonCard)
+            }.getOrNull()
+            val tigerCrop = runCatching {
+                GameCardCropper.crop(frameBitmap, YonoDragonTigerPortraitProfile.tigerCard)
+            }.getOrNull()
+            if (dragonCrop == null || tigerCrop == null) {
+                dragonCrop?.recycle()
+                tigerCrop?.recycle()
+                null to null
+            } else {
+                val dragonCard = try {
+                    cardRecognitionEngine.recognizeCardCrop(dragonCrop).card
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    dragonCrop.recycle()
+                }
+                val tigerCard = try {
+                    cardRecognitionEngine.recognizeCardCrop(tigerCrop).card
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    tigerCrop.recycle()
+                }
+                dragonCard to tigerCard
+            }
+        } else {
+            null to null
+        }
+        val dragonCard = recognizedCards.first
+        val tigerCard = recognizedCards.second
+        val cardRoundId = historySignature ?: "${currentState.activeSessionId}-round-${newRounds}"
+        val verifiedCardRecord = if (dragonCard != null && tigerCard != null) {
+            CardRoundRecord(
+                roundId = cardRoundId,
+                dragonCard = dragonCard,
+                tigerCard = tigerCard,
+                timestampMs = System.currentTimeMillis(),
+                source = RecordSource.OBSERVED
+            ).takeIf { it.outcome == outcome }
+        } else null
+        verifiedCardRecord?.let { cardRoundStore.addIfAbsent(it) }
+
+        val cardStatusMessage = when {
+            cardProfileId != YonoDragonTigerPortraitProfile.PROFILE_ID ->
+                "Card layout not verified for this game screen"
+            dragonCard == null || tigerCard == null ->
+                "Card OCR incomplete; outcome recorded without card details"
+            verifiedCardRecord == null ->
+                "Card ranks disagree with history result; card round not saved"
+            else -> "Both cards verified against history result"
+        }
+        val cardHistorySummary = cardRoundStore.summary()
+        val cardRoundsCount = cardHistorySummary.totalRounds
+        val cardHistoryTotal = cardRoundsCount.coerceAtLeast(1)
+        val cardHistoryDragonPct =
+            ((cardHistorySummary.outcomeCounts[Outcome.DRAGON] ?: 0).toFloat() / cardHistoryTotal) * 100f
+        val cardHistoryTigerPct =
+            ((cardHistorySummary.outcomeCounts[Outcome.TIGER] ?: 0).toFloat() / cardHistoryTotal) * 100f
+        val cardHistoryTiePct =
+            ((cardHistorySummary.outcomeCounts[Outcome.TIE] ?: 0).toFloat() / cardHistoryTotal) * 100f
         val curStats = currentState.stats
         val newD = curStats.dragonCount + (if (outcome == Outcome.DRAGON) 1 else 0)
         val newT = curStats.tigerCount + (if (outcome == Outcome.TIGER) 1 else 0)
@@ -271,25 +370,79 @@ class ObservationForegroundService : LifecycleService() {
             it.copy(
                 lastDetectedOutcome = outcome,
                 lastAutoRecordedOutcome = outcome,
+                lastAutoHistorySignature = historySignature,
                 lastDetectionConfidence = confidence,
+                lastDetectionRawText = historySignature ?: outcome.name,
                 lastDetectionStatus = RecognitionStatus.CONFIRMED,
                 lastDetectionTimestampMs = System.currentTimeMillis(),
                 totalRoundsObserved = newRounds,
                 stats = updatedStats,
-                learningMode = updatedLearning
+                learningMode = updatedLearning,
+                lastDragonCardLabel = dragonCard?.let(::formatCardLabel),
+                lastTigerCardLabel = tigerCard?.let(::formatCardLabel),
+                cardRoundsRecorded = cardRoundsCount,
+                cardRecognitionMessage = cardStatusMessage,
+                cardHistoryDragonPct = cardHistoryDragonPct,
+                cardHistoryTigerPct = cardHistoryTigerPct,
+                cardHistoryTiePct = cardHistoryTiePct,
+                analysisStatus = AnalysisStatus.THINKING,
+                lastAnalysisDurationMs = 0L,
+                analysisDisclaimer = "Analysing Dragon, Tiger and Tie; comparing all 10 analytical modules."
             )
         }
 
-        // Send to AI GDT Backend Engine
+        // The backend runs the ten-module coordinator and returns a fresh
+        // three-way model allocation. Wait for the response without a prediction deadline.
         lifecycleScope.launch {
-            apiClient.recordRound(
+            val analysisStartedAt = System.currentTimeMillis()
+            val snapshot = apiClient.recordRoundWithAnalysis(
                 sessionId = currentState.activeSessionId,
                 outcome = outcome,
                 source = RecordSource.OBSERVED,
                 recognitionStatus = RecognitionStatus.CONFIRMED,
                 confidence = confidence
             )
+            val durationMs = System.currentTimeMillis() - analysisStartedAt
+            updateState { state ->
+                if (snapshot != null) {
+                    state.copy(
+                        stats = state.stats.copy(
+                            experimentalDragonEstimate = snapshot.dragonModelShare,
+                            experimentalTigerEstimate = snapshot.tigerModelShare,
+                            experimentalTieEstimate = snapshot.tieModelShare,
+                            estimateSampleExplanation = snapshot.disclaimer,
+                            isEvidenceLimited = snapshot.isEvidenceLimited
+                        ),
+                        analysisStatus = AnalysisStatus.READY_WAITING_FOR_TIMING,
+                        lastAnalysisDurationMs = durationMs,
+                        analysisDisclaimer = "${snapshot.disclaimer} Completed in ${durationMs} ms. Waiting for a reliable game countdown; this is not a timed final prediction."
+                    )
+                } else {
+                    state.copy(
+                        analysisStatus = AnalysisStatus.DELAYED,
+                        lastAnalysisDurationMs = durationMs,
+                        analysisDisclaimer = "No fresh analysis result returned. No new candidate is displayed."
+                    )
+                }
+            }
         }
+    }
+
+    private fun formatCardLabel(card: PlayingCard): String {
+        val rank = when (card.rank.name) {
+            "ACE" -> "A"
+            "JACK" -> "J"
+            "QUEEN" -> "Q"
+            "KING" -> "K"
+            else -> card.rank.strength.toString()
+        }
+        val suit = when (card.suit.name) {
+            "SPADES" -> "♠"
+            "HEARTS" -> "♥"
+            "DIAMONDS" -> "♦"
+            else -> "♣"
+        }
+        return rank + suit
     }
 
     private fun stopObservation() {
@@ -368,6 +521,7 @@ class ObservationForegroundService : LifecycleService() {
     override fun onDestroy() {
         stopObservation()
         recognitionEngine.release()
+        cardRecognitionEngine.release()
         super.onDestroy()
     }
 }

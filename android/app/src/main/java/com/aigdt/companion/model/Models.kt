@@ -28,7 +28,8 @@ data class ObservationResult(
     val rawText: String,
     val confidence: Float,
     val status: RecognitionStatus,
-    val timestampMs: Long = System.currentTimeMillis()
+    val timestampMs: Long = System.currentTimeMillis(),
+    val cardProfileId: String? = null
 )
 
 data class RoundRecordPayload(
@@ -66,7 +67,7 @@ data class CompanionSessionStats(
 /**
  * Learning Mode State:
  * - Minimum duration: 30 minutes (1,800,000 ms)
- * - Directional suggestions are strictly suppressed while active.
+ * - Historical observation and analysis continue while active.
  */
 data class LearningModeState(
     val isEnabled: Boolean = false,
@@ -90,6 +91,24 @@ data class LearningModeState(
         }
 }
 
+enum class AnalysisStatus {
+    WAITING_FOR_DATA,
+    THINKING,
+    READY_WAITING_FOR_TIMING,
+    DELAYED
+}
+
+data class AnalysisSnapshot(
+    val dragonModelShare: Float,
+    val tigerModelShare: Float,
+    val tieModelShare: Float,
+    val leadingSignal: String,
+    val analyticalStrength: Float,
+    val roundsAnalyzed: Int,
+    val isEvidenceLimited: Boolean,
+    val disclaimer: String
+)
+
 /**
  * Full state tracked by Companion foreground service and overlay
  */
@@ -103,7 +122,9 @@ data class CompanionObservationState(
     val observationStartTimeMs: Long = 0L,
     val lastDetectedOutcome: Outcome? = null,
     val lastAutoRecordedOutcome: Outcome? = null,
+    val lastAutoHistorySignature: String? = null,
     val lastDetectionConfidence: Float = 0f,
+    val lastDetectionRawText: String = "",
     val lastDetectionStatus: RecognitionStatus = RecognitionStatus.INSUFFICIENT_DATA,
     val lastDetectionTimestampMs: Long = 0L,
     val totalRoundsObserved: Int = 0,
@@ -111,7 +132,17 @@ data class CompanionObservationState(
     val backendUrl: String = "http://10.0.2.2:3000",
     val isConnectedToEngine: Boolean = false,
     val stats: CompanionSessionStats = CompanionSessionStats(),
-    val learningMode: LearningModeState = LearningModeState()
+    val learningMode: LearningModeState = LearningModeState(),
+    val analysisStatus: AnalysisStatus = AnalysisStatus.WAITING_FOR_DATA,
+    val lastAnalysisDurationMs: Long = 0L,
+    val analysisDisclaimer: String = "Waiting for verified round data",
+    val lastDragonCardLabel: String? = null,
+    val lastTigerCardLabel: String? = null,
+    val cardRoundsRecorded: Int = 0,
+    val cardRecognitionMessage: String = "Waiting for both cards to be recognized",
+    val cardHistoryDragonPct: Float = 0f,
+    val cardHistoryTigerPct: Float = 0f,
+    val cardHistoryTiePct: Float = 0f
 ) {
     val isObserving: Boolean
         get() = observationStatus == ObservationStatus.OBSERVING
