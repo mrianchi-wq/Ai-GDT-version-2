@@ -2,7 +2,7 @@ name: AI GDT CI
 
 on:
   push:
-    branches: [main, "launch-hardening/**", "security/**", "fix/**"]
+    branches: [main, "launch-hardening/**", "security/**", "fix/**", "feature/**"]
   pull_request:
     branches: [main, "security/**"]
   workflow_dispatch:
@@ -75,7 +75,9 @@ jobs:
         working-directory: android
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+          ./gradlew --no-daemon \
+            :app:assembleAiADebug :app:assembleAiBDebug :app:assembleAiCDebug :app:assembleAiDDebug :app:assembleAiEDebug \
+            :app:testAiADebugUnitTest :app:testAiBDebugUnitTest :app:testAiCDebugUnitTest :app:testAiDDebugUnitTest :app:testAiEDebugUnitTest
       - name: Verify and enable KVM for emulator
         run: |
           if [ ! -e /dev/kvm ]; then
@@ -115,11 +117,11 @@ jobs:
       - name: Scan tracked source files and generated Android APK
         run: |
           git ls-files -z | xargs -0 clamscan --infected --no-summary
-          clamscan --infected --no-summary android/app/build/outputs/apk/debug/app-debug.apk
+          find android/app/build/outputs/apk -type f -name '*.apk' -print0 | xargs -0 -r clamscan --infected --no-summary
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: ai-gdt-companion-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ai-gdt-a-e-debug-apks
+          path: android/app/build/outputs/apk/*/debug/*.apk
           if-no-files-found: error
           retention-days: 14
