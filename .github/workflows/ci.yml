@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, "launch-hardening/**", "security/**", "fix/**", "feature/**"]
   pull_request:
-    branches: [main, "security/**"]
+    branches: [main, "security/**", "fix/**"]
   workflow_dispatch:
 
 concurrency:
