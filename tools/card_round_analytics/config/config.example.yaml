@@ -1,0 +1,22 @@
+capture:
+  adb_serial: null          # null uses the first connected adb device
+  screenshot_timeout_seconds: 15
+  source: adb
+
+rois:
+  # Normalized x, y, width, height; calibrate for each screen/layout.
+  left_card:   {x: 0.12, y: 0.25, width: 0.30, height: 0.34}
+  right_card:  {x: 0.58, y: 0.25, width: 0.30, height: 0.34}
+  history:     {x: 0.05, y: 0.78, width: 0.90, height: 0.12}
+  round_state: {x: 0.25, y: 0.05, width: 0.50, height: 0.15}
+
+recognition:
+  language: eng
+  tesseract_config: --psm 6
+  min_confidence: 45.0
+  revealed_keywords: [dragon, tiger, tie, result, win]
+  face_down_keywords: [waiting, dealing, next round]
+
+storage:
+  sqlite_path: data/rounds.sqlite3
+  csv_path: data/rounds.csv
