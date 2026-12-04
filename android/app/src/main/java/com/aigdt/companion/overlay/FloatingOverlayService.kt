@@ -284,19 +284,27 @@ class FloatingOverlayService : Service() {
     private fun applyVariantTheme() {
         val root = overlayView ?: return
         val variant = BuildConfig.AI_OVERLAY_VARIANT
-        val (title, accent, panel, radius, dash) = when (variant) {
-            "A" -> listOf("TACTICAL HUD", Color.rgb(6, 182, 212), Color.rgb(8, 17, 28), 2f, false)
-            "B" -> listOf("MINIMALIST GLASS", Color.rgb(52, 211, 153), Color.rgb(24, 32, 38), 24f, false)
-            "C" -> listOf("NEON ARCADE", Color.rgb(217, 70, 239), Color.rgb(19, 6, 32), 14f, false)
-            "D" -> listOf("CLASSIC LEDGER", Color.rgb(202, 138, 4), Color.rgb(30, 25, 18), 6f, false)
-            else -> listOf("STEALTH RADAR", Color.rgb(20, 184, 166), Color.rgb(10, 20, 18), 16f, true)
+        data class ThemeSpec(
+            val title: String,
+            val accent: Int,
+            val panel: Int,
+            val radiusDp: Float,
+            val dashed: Boolean
+        )
+        val theme = when (variant) {
+            "A" -> ThemeSpec("TACTICAL HUD", Color.rgb(6, 182, 212), Color.rgb(8, 17, 28), 2f, false)
+            "B" -> ThemeSpec("MINIMALIST GLASS", Color.rgb(52, 211, 153), Color.rgb(24, 32, 38), 24f, false)
+            "C" -> ThemeSpec("NEON ARCADE", Color.rgb(217, 70, 239), Color.rgb(19, 6, 32), 14f, false)
+            "D" -> ThemeSpec("CLASSIC LEDGER", Color.rgb(202, 138, 4), Color.rgb(30, 25, 18), 6f, false)
+            else -> ThemeSpec("STEALTH RADAR", Color.rgb(20, 184, 166), Color.rgb(10, 20, 18), 16f, true)
         }
-        val accentColor = accent as Int
+        val title = theme.title
+        val accentColor = theme.accent
         root.background = GradientDrawable().apply {
-            setColor(panel as Int)
-            if (dash) setStroke(dp(2), accentColor, dp(5).toFloat(), dp(3).toFloat())
+            setColor(theme.panel)
+            if (theme.dashed) setStroke(dp(2), accentColor, dp(5).toFloat(), dp(3).toFloat())
             else setStroke(dp(2), accentColor)
-            cornerRadius = dp(radius as Float)
+            cornerRadius = dp(theme.radiusDp)
         }
         root.elevation = if (variant == "C") dp(14).toFloat() else dp(8).toFloat()
 
@@ -327,7 +335,7 @@ class FloatingOverlayService : Service() {
         estimateCard?.background = GradientDrawable().apply {
             setColor(Color.argb(235, Color.red(accentColor) / 5, Color.green(accentColor) / 5, Color.blue(accentColor) / 5))
             setStroke(dp(1), accentColor)
-            cornerRadius = dp(if (variant == "B") 14f else radius)
+            cornerRadius = dp(if (variant == "B") 14f else theme.radiusDp)
         }
         listOf(R.id.btn_overlay_d, R.id.btn_overlay_e, R.id.btn_overlay_t).forEach { id ->
             root.findViewById<Button>(id)?.backgroundTintList = ColorStateList.valueOf(
