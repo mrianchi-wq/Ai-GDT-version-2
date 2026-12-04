@@ -429,19 +429,23 @@ class FloatingOverlayService : Service() {
                         }
                         AnalysisStatus.READY_WAITING_FOR_TIMING -> {
                             estimateHeader.text = "NEXT ROUND #${rounds + 1} · ADVANCE SIGNAL"
-                            if (rounds < 5 || leader == null || !hasExperimentalEstimate || stats.isEvidenceLimited) {
+                            if (rounds < 5 || leader == null || !hasExperimentalEstimate) {
                                 estimateText.text = "INSUFFICIENT EVIDENCE"
                                 estimateText.setTextColor(0xFF94A3B8.toInt())
-                                estimateDisclaimer.text = "Waiting for a fresh, sufficiently supported next-round analysis. No countdown timing is available yet."
+                                estimateDisclaimer.text = "Waiting for a fresh next-round analysis from verified rounds. No result is fabricated."
                             } else {
-                                val label = when (leader.first) {
-                                    Outcome.DRAGON -> "🐉 DRAGON"
-                                    Outcome.TIGER -> "🐅 TIGER"
-                                    Outcome.TIE -> "🟢 TIE"
+                                val (label, resultColor) = when (leader.first) {
+                                    Outcome.DRAGON -> "🐉 DRAGON" to 0xFFEF4444.toInt()
+                                    Outcome.TIGER -> "🐅 TIGER" to 0xFFF59E0B.toInt()
+                                    Outcome.TIE -> "🟢 TIE" to 0xFF10B981.toInt()
                                 }
                                 estimateText.text = "$label · ${leader.second.toInt()}% MODEL SHARE"
-                                estimateText.setTextColor(0xFF38BDF8.toInt())
-                                estimateDisclaimer.text = "Fresh next-round model allocation from verified history. Not a calibrated probability or guaranteed result; countdown timing is not yet recognized."
+                                estimateText.setTextColor(resultColor)
+                                estimateDisclaimer.text = if (stats.isEvidenceLimited) {
+                                    "Next-round lead selected from the latest model allocation; evidence is limited. Model share is not a calibrated probability. Live countdown timing is not yet recognized."
+                                } else {
+                                    "Fresh next-round model allocation from verified history. Model share is not a calibrated probability; live countdown timing is not yet recognized."
+                                }
                             }
                         }
                         AnalysisStatus.WAITING_FOR_DATA -> {
