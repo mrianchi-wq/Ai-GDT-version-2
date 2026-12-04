@@ -18,6 +18,36 @@ android {
     namespace = "com.aigdt.companion"
     compileSdk = 36
 
+    flavorDimensions += "overlay"
+
+    productFlavors {
+        create("aiA") {
+            dimension = "overlay"
+            applicationIdSuffix = ".a"
+            buildConfigField("String", "AI_OVERLAY_VARIANT", "\"A\"")
+        }
+        create("aiB") {
+            dimension = "overlay"
+            applicationIdSuffix = ".b"
+            buildConfigField("String", "AI_OVERLAY_VARIANT", "\"B\"")
+        }
+        create("aiC") {
+            dimension = "overlay"
+            applicationIdSuffix = ".c"
+            buildConfigField("String", "AI_OVERLAY_VARIANT", "\"C\"")
+        }
+        create("aiD") {
+            dimension = "overlay"
+            applicationIdSuffix = ".d"
+            buildConfigField("String", "AI_OVERLAY_VARIANT", "\"D\"")
+        }
+        create("aiE") {
+            dimension = "overlay"
+            applicationIdSuffix = ".e"
+            buildConfigField("String", "AI_OVERLAY_VARIANT", "\"E\"")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.aigdt.companion"
         minSdk = 26
@@ -67,6 +97,7 @@ android {
     buildFeatures {
         compose = true
         viewBinding = true
+        buildConfig = true
     }
 
     composeOptions {

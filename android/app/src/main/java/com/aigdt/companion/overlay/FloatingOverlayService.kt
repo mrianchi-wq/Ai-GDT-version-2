@@ -3,7 +3,12 @@ package com.aigdt.companion.overlay
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
+import com.aigdt.companion.BuildConfig
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
@@ -65,6 +70,7 @@ class FloatingOverlayService : Service() {
     private fun setupOverlayView() {
         val layoutInflater = LayoutInflater.from(this)
         overlayView = layoutInflater.inflate(R.layout.layout_floating_companion, null)
+        applyVariantTheme()
 
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -270,6 +276,77 @@ class FloatingOverlayService : Service() {
         windowManager?.addView(overlayView, params)
     }
 
+
+    /**
+     * Each APK flavor receives a genuinely different native Android overlay skin.
+     * The prediction data remains shared and comes only from the observation engine.
+     */
+    private fun applyVariantTheme() {
+        val root = overlayView ?: return
+        val variant = BuildConfig.AI_OVERLAY_VARIANT
+        data class ThemeSpec(
+            val title: String,
+            val accent: Int,
+            val panel: Int,
+            val radiusDp: Float,
+            val dashed: Boolean
+        )
+        val theme = when (variant) {
+            "A" -> ThemeSpec("TACTICAL HUD", Color.rgb(6, 182, 212), Color.rgb(8, 17, 28), 2f, false)
+            "B" -> ThemeSpec("MINIMALIST GLASS", Color.rgb(52, 211, 153), Color.rgb(24, 32, 38), 24f, false)
+            "C" -> ThemeSpec("NEON ARCADE", Color.rgb(217, 70, 239), Color.rgb(19, 6, 32), 14f, false)
+            "D" -> ThemeSpec("CLASSIC LEDGER", Color.rgb(202, 138, 4), Color.rgb(30, 25, 18), 6f, false)
+            else -> ThemeSpec("STEALTH RADAR", Color.rgb(20, 184, 166), Color.rgb(10, 20, 18), 16f, true)
+        }
+        val title = theme.title
+        val accentColor = theme.accent
+        root.background = GradientDrawable().apply {
+            setColor(theme.panel)
+            if (theme.dashed) setStroke(dp(2), accentColor, dp(5).toFloat(), dp(3).toFloat())
+            else setStroke(dp(2), accentColor)
+            cornerRadius = dp(theme.radiusDp)
+        }
+        root.elevation = if (variant == "C") dp(14).toFloat() else dp(8).toFloat()
+
+        val header = root.findViewById<LinearLayout>(R.id.ll_overlay_header)
+        (header?.getChildAt(1) as? TextView)?.apply {
+            text = "AI-$variant  •  $title"
+            setTextColor(accentColor)
+            typeface = if (variant == "D") Typeface.SERIF else Typeface.create(
+                if (variant == "A" || variant == "E") "monospace" else "sans-serif",
+                Typeface.BOLD
+            )
+            textSize = 10f
+        }
+        root.findViewById<TextView>(R.id.tv_overlay_status)?.setTextColor(accentColor)
+        root.findViewById<TextView>(R.id.tv_overlay_learning_badge)?.setTextColor(accentColor)
+        root.findViewById<TextView>(R.id.tv_overlay_estimate_header)?.apply {
+            text = "NEXT ROUND ADVANCE SIGNAL"
+            setTextColor(accentColor)
+        }
+        root.findViewById<TextView>(R.id.tv_overlay_estimate_text)?.apply {
+            textSize = 18f
+            setTextColor(accentColor)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        root.findViewById<TextView>(R.id.tv_overlay_mini_summary)?.setTextColor(accentColor)
+
+        val estimateCard = root.findViewById<LinearLayout>(R.id.ll_overlay_estimate_container)
+        estimateCard?.background = GradientDrawable().apply {
+            setColor(Color.argb(235, Color.red(accentColor) / 5, Color.green(accentColor) / 5, Color.blue(accentColor) / 5))
+            setStroke(dp(1), accentColor)
+            cornerRadius = dp(if (variant == "B") 14f else theme.radiusDp)
+        }
+        listOf(R.id.btn_overlay_d, R.id.btn_overlay_e, R.id.btn_overlay_t).forEach { id ->
+            root.findViewById<Button>(id)?.backgroundTintList = ColorStateList.valueOf(
+                Color.argb(70, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+            )
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Float): Float = value * resources.displayMetrics.density
+
     private fun observeCompanionState() {
         stateCollectJob = scope.launch {
             ObservationForegroundService.observationState.collectLatest { state ->
@@ -321,9 +398,9 @@ class FloatingOverlayService : Service() {
                         RecognitionStatus.MANUAL_ENTRY -> "MANUAL: ${state.lastDetectedOutcome?.name ?: "—"}"
                     }
 
-                    // 5. Learning and observation stay active together. Show only the
-                    // strongest available historical/experimental candidate; never label
-                    // historical frequency as a calibrated win probability.
+                    // 5. The backend snapshot is computed after a verified result and
+                    // describes the next round. Never promote historical frequency into
+                    // a prediction or invent a countdown/lead-time value.
                     val hasExperimentalEstimate =
                         stats.experimentalDragonEstimate != null &&
                         stats.experimentalTigerEstimate != null &&
@@ -351,51 +428,31 @@ class FloatingOverlayService : Service() {
                             estimateDisclaimer.text = state.analysisDisclaimer
                         }
                         AnalysisStatus.READY_WAITING_FOR_TIMING -> {
-                            estimateHeader.text = if (state.learningMode.isEnabled) {
-                                "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
-                            } else {
-                                "ANALYSIS READY · WAITING FOR TIMING"
-                            }
-                            if (rounds < 5 || leader == null) {
-                                estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
+                            estimateHeader.text = "NEXT ROUND #${rounds + 1} · ADVANCE SIGNAL"
+                            if (rounds < 5 || leader == null || !hasExperimentalEstimate) {
+                                estimateText.text = "INSUFFICIENT EVIDENCE"
                                 estimateText.setTextColor(0xFF94A3B8.toInt())
+                                estimateDisclaimer.text = "Waiting for a fresh next-round analysis from verified rounds. No result is fabricated."
                             } else {
-                                val label = when (leader.first) {
-                                    Outcome.DRAGON -> "DRAGON"
-                                    Outcome.TIGER -> "TIGER"
-                                    Outcome.TIE -> "TIE"
+                                val (label, resultColor) = when (leader.first) {
+                                    Outcome.DRAGON -> "🐉 DRAGON" to 0xFFEF4444.toInt()
+                                    Outcome.TIGER -> "🐅 TIGER" to 0xFFF59E0B.toInt()
+                                    Outcome.TIE -> "🟢 TIE" to 0xFF10B981.toInt()
                                 }
-                                estimateText.text = "$label · ${leader.second.toInt()}%"
-                                estimateText.setTextColor(0xFF38BDF8.toInt())
+                                estimateText.text = "$label · ${leader.second.toInt()}% MODEL SHARE"
+                                estimateText.setTextColor(resultColor)
+                                estimateDisclaimer.text = if (stats.isEvidenceLimited) {
+                                    "Next-round lead selected from the latest model allocation; evidence is limited. Model share is not a calibrated probability. Live countdown timing is not yet recognized."
+                                } else {
+                                    "Fresh next-round model allocation from verified history. Model share is not a calibrated probability; live countdown timing is not yet recognized."
+                                }
                             }
-                            estimateDisclaimer.text = state.analysisDisclaimer
                         }
                         AnalysisStatus.WAITING_FOR_DATA -> {
-                            estimateHeader.text = if (state.learningMode.isEnabled) {
-                                "LEARNING ANALYSIS · ${state.learningMode.totalElapsedMinutes}/30m"
-                            } else if (hasExperimentalEstimate) {
-                                "EXPERIMENTAL LEADER (UNCERTAIN)"
-                            } else {
-                                "HISTORICAL LEADER (NOT A PREDICTION)"
-                            }
-                            if (rounds < 5 || leader == null) {
-                                estimateText.text = "INSUFFICIENT DATA (< 5 rounds)"
-                                estimateText.setTextColor(0xFF94A3B8.toInt())
-                                estimateDisclaimer.text = "Collect verified rounds. No reliable directional edge is established."
-                            } else {
-                                val label = when (leader.first) {
-                                    Outcome.DRAGON -> "DRAGON"
-                                    Outcome.TIGER -> "TIGER"
-                                    Outcome.TIE -> "TIE"
-                                }
-                                estimateText.text = "$label · ${leader.second.toInt()}%"
-                                estimateText.setTextColor(0xFF38BDF8.toInt())
-                                estimateDisclaimer.text = if (hasExperimentalEstimate) {
-                                    "Experimental model share; not a calibrated event probability."
-                                } else {
-                                    "Historical outcome share only; not a prediction or calibrated probability."
-                                }
-                            }
+                            estimateHeader.text = "NEXT ROUND ADVANCE SIGNAL"
+                            estimateText.text = "WAITING FOR VERIFIED RESULT"
+                            estimateText.setTextColor(0xFF94A3B8.toInt())
+                            estimateDisclaimer.text = "The next-round estimate appears only after a verified round has been recorded."
                         }
                     }
 

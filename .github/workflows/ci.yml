@@ -2,7 +2,7 @@ name: AI GDT CI
 
 on:
   push:
-    branches: [main, "launch-hardening/**", "security/**", "fix/**"]
+    branches: [main, "launch-hardening/**", "security/**", "fix/**", "feature/**"]
   pull_request:
     branches: [main, "security/**", "fix/**"]
   workflow_dispatch:
@@ -75,7 +75,28 @@ jobs:
         working-directory: android
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+          ./gradlew --no-daemon \
+            :app:assembleAiADebug :app:assembleAiBDebug :app:assembleAiCDebug :app:assembleAiDDebug :app:assembleAiEDebug \
+            :app:testAiADebugUnitTest :app:testAiBDebugUnitTest :app:testAiCDebugUnitTest :app:testAiDDebugUnitTest :app:testAiEDebugUnitTest
+      - name: Install ClamAV scanner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav clamav-freshclam
+      - name: Refresh malware signatures
+        run: |
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+      - name: Scan tracked source files and generated Android APK
+        run: |
+          git ls-files -z | xargs -0 clamscan --infected --no-summary
+          find android/app/build/outputs/apk -type f -name '*.apk' -print0 | xargs -0 -r clamscan --infected --no-summary
+      - name: Upload debug APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-gdt-a-e-debug-apks
+          path: android/app/build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Verify and enable KVM for emulator
         run: |
           if [ ! -e /dev/kvm ]; then
@@ -97,29 +118,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
             adb devices
-            cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest
+            cd android && ./gradlew --no-daemon :app:connectedAiADebugAndroidTest
       - name: Emulator diagnostics on failure
         if: failure()
         run: |
           ls -la /dev/kvm || true
           "$ANDROID_HOME/platform-tools/adb" devices -l || true
           ls -la "$HOME/.android/avd" 2>/dev/null || true
-      - name: Install ClamAV scanner
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clamav clamav-freshclam
-      - name: Refresh malware signatures
-        run: |
-          sudo systemctl stop clamav-freshclam || true
-          sudo freshclam
-      - name: Scan tracked source files and generated Android APK
-        run: |
-          git ls-files -z | xargs -0 clamscan --infected --no-summary
-          clamscan --infected --no-summary android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: ai-gdt-companion-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
