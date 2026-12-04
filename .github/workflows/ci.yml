@@ -2,6 +2,35 @@ name: AI GDT CI
 
 on:
   push:
+      - name: Verify and enable KVM for emulator
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm is unavailable on this GitHub-hosted runner; the Android emulator cannot use hardware acceleration."
+            exit 1
+          fi
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+          "$ANDROID_HOME/platform-tools/adb" kill-server || true
+          "$ANDROID_HOME/platform-tools/adb" start-server
+      - name: Run Android Keystore security tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: aosp_atd
+          arch: x86_64
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: |
+            adb devices
+            cd android && ./gradlew --no-daemon :app:connectedAiADebugAndroidTest
+      - name: Emulator diagnostics on failure
+        if: failure()
+        run: |
+          ls -la /dev/kvm || true
+          "$ANDROID_HOME/platform-tools/adb" devices -l || true
+          ls -la "$HOME/.android/avd" 2>/dev/null || true
+
     branches: [main, "launch-hardening/**", "security/**", "fix/**", "feature/**"]
   pull_request:
     branches: [main, "security/**", "fix/**"]
@@ -78,34 +107,6 @@ jobs:
           ./gradlew --no-daemon \
             :app:assembleAiADebug :app:assembleAiBDebug :app:assembleAiCDebug :app:assembleAiDDebug :app:assembleAiEDebug \
             :app:testAiADebugUnitTest :app:testAiBDebugUnitTest :app:testAiCDebugUnitTest :app:testAiDDebugUnitTest :app:testAiEDebugUnitTest
-      - name: Verify and enable KVM for emulator
-        run: |
-          if [ ! -e /dev/kvm ]; then
-            echo "::error::/dev/kvm is unavailable on this GitHub-hosted runner; the Android emulator cannot use hardware acceleration."
-            exit 1
-          fi
-          sudo chmod 0666 /dev/kvm
-          test -r /dev/kvm && test -w /dev/kvm
-          ls -l /dev/kvm
-          "$ANDROID_HOME/platform-tools/adb" kill-server || true
-          "$ANDROID_HOME/platform-tools/adb" start-server
-      - name: Run Android Keystore security tests on emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: aosp_atd
-          arch: x86_64
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: |
-            adb devices
-            cd android && ./gradlew --no-daemon :app:connectedAiADebugAndroidTest
-      - name: Emulator diagnostics on failure
-        if: failure()
-        run: |
-          ls -la /dev/kvm || true
-          "$ANDROID_HOME/platform-tools/adb" devices -l || true
-          ls -la "$HOME/.android/avd" 2>/dev/null || true
       - name: Install ClamAV scanner
         run: |
           sudo apt-get update
