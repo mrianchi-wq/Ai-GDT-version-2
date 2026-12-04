@@ -99,7 +99,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
             adb devices
-            cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest
+            cd android && ./gradlew --no-daemon :app:connectedAiADebugAndroidTest
       - name: Emulator diagnostics on failure
         if: failure()
         run: |
